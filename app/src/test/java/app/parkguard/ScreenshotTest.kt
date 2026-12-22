@@ -113,7 +113,8 @@ class ScreenshotTest {
         override suspend fun load(z: Int, x: Int, y: Int): ImageBitmap? = cached(z, x, y)
     }
 
-    private fun mapShot(name: String, palette: PgPalette, content: @Composable () -> Unit) {
+    private fun mapShot(name: String, palette: PgPalette, tall: Boolean = false, content: @Composable () -> Unit) {
+        if (tall) RuntimeEnvironment.setQualifiers("+h1100dp")
         compose.setContent {
             ParkGuardTheme(palette) { CompositionLocalProvider(LocalTiles provides TestTiles()) { content() } }
         }
@@ -125,14 +126,14 @@ class ScreenshotTest {
     private val mapIdle get() = idleState.copy(pin = spot, here = near, a11yOn = true, btReady = true, locReady = false)
 
     @Test fun lightActive() = mapShot("90_light_active", MapPalette) { MainScreen(mapActive, MainActions()) }
-    @Test fun lightIdleBubbles() = mapShot("91_light_idle_bubbles", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
-    @Test fun lightIdleDashboard() = mapShot("92_light_idle_dashboard", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
-    @Test fun lightIdleRing() = mapShot("93_light_idle_ring", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
+    @Test fun lightIdleBubbles() = mapShot("91_light_idle_bubbles", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
+    @Test fun lightIdleDashboard() = mapShot("92_light_idle_dashboard", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
+    @Test fun lightIdleRing() = mapShot("93_light_idle_ring", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun lightSettings() = shot("94_light_settings", palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
     @Test fun darkActive() = mapShot("95_dark_active", DarkPalette) { MainScreen(mapActive, MainActions()) }
-    @Test fun darkIdleBubbles() = mapShot("96_dark_idle_bubbles", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
-    @Test fun darkIdleDashboard() = mapShot("97_dark_idle_dashboard", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
-    @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
+    @Test fun darkIdleBubbles() = mapShot("96_dark_idle_bubbles", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
+    @Test fun darkIdleDashboard() = mapShot("97_dark_idle_dashboard", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
+    @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun darkSettingsTheme() = shot("99_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
