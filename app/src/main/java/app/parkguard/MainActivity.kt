@@ -18,6 +18,7 @@ import app.parkguard.ui.MainActions
 import app.parkguard.ui.MainScreen
 import app.parkguard.ui.MainState
 import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.paletteFor
 import com.google.android.gms.location.LocationServices
 
 class MainActivity : AppCompatActivity() {
@@ -49,10 +50,12 @@ class MainActivity : AppCompatActivity() {
             settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
             pickCar = { CarPicker.show(this) { tick.intValue++ } },
             setup = { startActivity(Intent(this, SetupActivity::class.java)) },
+            testAlert = { TestAlert.schedule(this) },
+            learn = { startActivity(Intent(this, LearnActivity::class.java)) },
         )
         setContent {
             tick.intValue // re-read state on every tick or change
-            ParkGuardTheme { MainScreen(buildState(this, distanceText.value), actions) }
+            ParkGuardTheme(paletteFor(prefs.themeMode)) { MainScreen(buildState(this, distanceText.value), actions) }
         }
         if (!prefs.setupSeen) {
             prefs.setupSeen = true
@@ -102,7 +105,50 @@ class MainActivity : AppCompatActivity() {
             }
             val car = if (p.carAddress.isEmpty()) null else p.carName.ifEmpty { p.carAddress }
             val missing = SetupActivity.missingCount(c)
-            if (!p.active) return MainState(active = false, carName = car, history = history, missingSetup = missing)
+            val cal = java.util.Calendar.getInstance()
+            val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+            val greeting = when (hour) {
+                in 5..11 -> "בוקר טוב"
+                in 12..16 -> "צהריים טובים"
+                in 17..20 -> "ערב טוב"
+                else -> "לילה טוב"
+            }
+            // This week's parkings (Sunday to today).
+            val today = cal.get(java.util.Calendar.DAY_OF_WEEK) - 1
+            val weekStart = (cal.clone() as java.util.Calendar).apply {
+                add(java.util.Calendar.DAY_OF_YEAR, -today)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val perDay = FloatArray(7)
+            var count = 0
+            var alerts = 0
+            var totalMin = 0L
+            val h = p.history()
+            for (i in 0 until h.length()) {
+                val o = h.getJSONObject(i)
+                val st = o.getLong("s")
+                if (st < weekStart) continue
+                val mins = ((o.getLong("e") - st) / 60_000).coerceAtLeast(0)
+                val day = ((st - weekStart) / 86_400_000L).toInt().coerceIn(0, 6)
+                perDay[day] += mins.toFloat()
+                count++
+                totalMin += mins
+                if (o.optString("how").contains("התראה")) alerts++
+            }
+            val maxDay = perDay.maxOrNull()?.takeIf { it > 0f } ?: 1f
+            val extra = MainState(
+                active = false, carName = car, carConnected = p.carConnected, history = history, missingSetup = missing,
+                greeting = greeting,
+                a11yOn = PangoAccessibilityService.isEnabled(c),
+                btReady = Perms.bt(c) && p.carAddress.isNotEmpty(),
+                locReady = Perms.fineLocation(c) && Perms.bgLocation(c),
+                weekCount = count, weekAlerts = alerts,
+                weekTime = "%d:%02d".format(totalMin / 60, totalMin % 60),
+                weekBars = perDay.map { it / maxDay },
+                todayIndex = today,
+            )
+            if (!p.active) return extra
             val min = ((now - p.startTime) / 60_000).coerceAtLeast(0)
             val frac = if (p.endTime > p.startTime) (now - p.startTime).toFloat() / (p.endTime - p.startTime) else 0f
             val bt = when {
@@ -123,7 +169,7 @@ class MainActivity : AppCompatActivity() {
                 !p.hasLocation -> "אין מיקום"
                 else -> distance ?: "פעיל"
             }
-            return MainState(
+            return extra.copy(
                 active = true,
                 alerting = p.alerting,
                 alertReason = p.alertReason,
@@ -135,9 +181,6 @@ class MainActivity : AppCompatActivity() {
                 btValue = bt, btOn = p.sigBt && Perms.bt(c),
                 driveValue = drive, driveOn = p.sigDrive && Perms.activity(c),
                 distValue = dist, distOn = distOk,
-                carName = car,
-                history = history,
-                missingSetup = missing,
             )
         }
     }

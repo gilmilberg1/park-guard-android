@@ -11,6 +11,7 @@ import app.parkguard.ui.Capture
 import app.parkguard.ui.LearnActions
 import app.parkguard.ui.LearnScreen
 import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.paletteFor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,7 +40,7 @@ class LearnActivity : AppCompatActivity() {
         )
         setContent {
             tick.intValue
-            ParkGuardTheme {
+            ParkGuardTheme(paletteFor(prefs.themeMode)) {
                 LearnScreen(
                     learn = prefs.learnMode,
                     a11yOn = PangoAccessibilityService.isEnabled(this),

@@ -51,6 +51,12 @@ class AlertActions(val openPango: () -> Unit = {}, val stopped: () -> Unit = {},
 /** Full-screen alert over the lock screen, like an alarm clock. */
 @Composable
 fun AlertScreen(s: AlertState, a: AlertActions) {
+    // The alarm screen is always dark, whatever the app's look: it shows on a sleeping phone.
+    androidx.compose.runtime.CompositionLocalProvider(LocalPg provides DarkPalette) { AlertContent(s, a) }
+}
+
+@Composable
+private fun AlertContent(s: AlertState, a: AlertActions) {
     Column(
         Modifier.fillMaxSize().background(Color(0xFF08080A)).statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 24.dp).padding(top = 20.dp, bottom = 24.dp),
@@ -95,12 +101,13 @@ private fun Pulse(fixed: Float?) {
         val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "p")
         p
     }
+    val red = Pg.Red
     Canvas(Modifier.size(300.dp)) {
         val maxR = size.minDimension / 2
         val minR = 62.dp.toPx()
         for (i in 0 until 3) {
             val p = (phase + i / 3f) % 1f
-            drawCircle(Pg.Red.copy(alpha = (1f - p) * 0.7f), radius = minR + (maxR - minR) * p, style = Stroke(3.dp.toPx()))
+            drawCircle(red.copy(alpha = (1f - p) * 0.7f), radius = minR + (maxR - minR) * p, style = Stroke(3.dp.toPx()))
         }
     }
 }

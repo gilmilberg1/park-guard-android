@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.app.ActivityCompat
 import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.paletteFor
 import app.parkguard.ui.SetupScreen
 import app.parkguard.ui.SetupStep
 
@@ -39,7 +40,7 @@ class SetupActivity : AppCompatActivity() {
         Alerts.ensureChannels(this)
         setContent {
             tick.intValue
-            ParkGuardTheme {
+            ParkGuardTheme(paletteFor(prefs.themeMode)) {
                 SetupScreen(steps(), onTest = {
                     if (!Perms.notifications(this)) askNotifications() else Alerts.showAlert(this, "", 1, 1, test = true)
                 }, onDone = { finish() })

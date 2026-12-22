@@ -81,15 +81,15 @@ fun SetupScreen(steps: List<SetupStep>, onTest: () -> Unit, onDone: () -> Unit) 
         Gap(14.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             steps.forEach {
-                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(if (it.done) Pg.Mint else Pg.Surface2))
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(if (it.done) Pg.Accent else Pg.Surface2))
             }
         }
         Gap(18.dp)
         steps.forEach { st ->
             Panel(bg = Pg.Surface, border = if (st.done) null else Pg.Amber.copy(alpha = 0.6f), padding = 14.dp) {
-                ListRow(icon = st.icon, title = st.title, subtitle = st.subtitle, iconTint = if (st.done) Pg.Mint else Pg.Amber) {
+                ListRow(icon = st.icon, title = st.title, subtitle = st.subtitle, iconTint = if (st.done) Pg.Accent else Pg.Amber) {
                     if (st.done) {
-                        Icon(Icons.Rounded.CheckCircle, null, tint = Pg.Mint, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Rounded.CheckCircle, null, tint = Pg.Accent, modifier = Modifier.size(28.dp))
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             SmallAction("הפעל", Pg.Amber, st.action)
@@ -102,7 +102,7 @@ fun SetupScreen(steps: List<SetupStep>, onTest: () -> Unit, onDone: () -> Unit) 
                 if (!st.done && st.hint != null) {
                     Text(st.hint, style = MaterialTheme.typography.bodySmall, color = Pg.Sub, modifier = Modifier.padding(top = 4.dp))
                     st.hintAction?.let { (label, act) ->
-                        TextButton(onClick = act) { Text(label, style = MaterialTheme.typography.labelMedium, color = Pg.Mint) }
+                        TextButton(onClick = act) { Text(label, style = MaterialTheme.typography.labelMedium, color = Pg.Accent) }
                     }
                 }
             }
@@ -116,7 +116,7 @@ fun SetupScreen(steps: List<SetupStep>, onTest: () -> Unit, onDone: () -> Unit) 
 }
 
 @Composable
-fun SmallAction(label: String, color: Color = Pg.Mint, onClick: () -> Unit) {
+fun SmallAction(label: String, color: Color = Pg.Accent, onClick: () -> Unit) {
     Button(
         onClick = onClick, shape = RoundedCornerShape(20.dp), modifier = Modifier.height(38.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Pg.OnAccent),
@@ -130,6 +130,7 @@ data class SettingsState(
     val sigBt: Boolean, val sigDrive: Boolean, val sigDistance: Boolean,
     val carName: String?, val distance: Int, val repeatMinutes: Int, val maxRepeats: Int,
     val version: String, val active: Boolean,
+    val themeMode: String = "system",
 )
 
 class SettingsActions(
@@ -137,18 +138,24 @@ class SettingsActions(
     val chooseDistance: () -> Unit = {}, val chooseRepeat: () -> Unit = {}, val chooseMax: () -> Unit = {},
     val sound: () -> Unit = {}, val learn: () -> Unit = {}, val setup: () -> Unit = {},
     val testLeave: () -> Unit = {}, val back: () -> Unit = {},
+    val setTheme: (String) -> Unit = {},
 )
 
 @Composable
 fun SettingsScreen(s: SettingsState, a: SettingsActions) {
     Page("הגדרות", onBack = a.back) {
-        Panel(bg = Pg.MintDim, padding = 16.dp) {
+        Panel(bg = Pg.HighlightDim, padding = 16.dp) {
             ListRow(icon = Icons.Rounded.Science, title = "בדיקת התראת יציאה",
-                subtitle = "קופצת בעוד 10 שניות. נעל את המסך כדי לראות גם את המסך המלא.", titleColor = Pg.Mint,
+                subtitle = "קופצת בעוד 10 שניות. נעל את המסך כדי לראות גם את המסך המלא.", titleColor = Pg.Accent,
                 onClick = a.testLeave) {
-                SmallAction("שלח", Pg.Mint, a.testLeave)
+                SmallAction("שלח", Pg.Accent, a.testLeave)
             }
         }
+        SectionTitle("מראה")
+        Segmented(
+            listOf("system" to "לפי הטלפון", "light" to "בהיר", "dark" to "כהה"),
+            s.themeMode, a.setTheme
+        )
         SectionTitle("מתי להתריע שיצאת")
         Panel(padding = 14.dp) {
             ListRow(title = "הטלפון התחבר לרכב", subtitle = "הסימן הכי חזק" + (s.carName?.let { " · $it" } ?: "")) { PgSwitch(s.sigBt, a.setBt) }
@@ -178,9 +185,29 @@ fun SettingsScreen(s: SettingsState, a: SettingsActions) {
 }
 
 @Composable
+fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Pg.Surface2).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { (key, label) ->
+            val on = key == selected
+            Box(
+                Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Pg.Surface else Color.Transparent)
+                    .clickable { onSelect(key) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Pg.Ink else Pg.Sub)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
     ListRow(title = title, onClick = onClick) {
-        Text(value, style = MaterialTheme.typography.titleSmall, color = Pg.Mint)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = Pg.Accent)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Pg.Muted, modifier = Modifier.size(22.dp))
     }
 }
@@ -205,8 +232,8 @@ class LearnActions(
 @Composable
 fun LearnScreen(learn: Boolean, a11yOn: Boolean, captures: List<Capture>, activeWords: String, stopWords: String, a: LearnActions) {
     Page("מצב למידה", onBack = a.back) {
-        Panel(bg = Pg.MintDim, padding = 16.dp) {
-            ListRow(title = "מקליט את המסכים של פנגו", titleColor = Pg.Mint) { PgSwitch(learn, a.setLearn) }
+        Panel(bg = Pg.HighlightDim, padding = 16.dp) {
+            ListRow(title = "מקליט את המסכים של פנגו", titleColor = Pg.Accent) { PgSwitch(learn, a.setLearn) }
             Text("פתח את פנגו, הפעל ועצור חניה כרגיל, וחזור לכאן. נשמרות רק המילים שעל המסך של פנגו.",
                 style = MaterialTheme.typography.bodyMedium, color = Pg.Ink)
             if (!a11yOn) Text("קריאת המסך כבויה, אז שום דבר לא ייקלט.", style = MaterialTheme.typography.titleSmall,
@@ -241,7 +268,7 @@ fun LearnScreen(learn: Boolean, a11yOn: Boolean, captures: List<Capture>, active
         var act by remember(activeWords) { mutableStateOf(activeWords) }
         var stop by remember(stopWords) { mutableStateOf(stopWords) }
         Panel(padding = 16.dp) {
-            Text("חניה פעילה, אם מופיעה אחת מאלה:", style = MaterialTheme.typography.titleSmall, color = Pg.Mint)
+            Text("חניה פעילה, אם מופיעה אחת מאלה:", style = MaterialTheme.typography.titleSmall, color = Pg.Accent)
             WordsField(act) { act = it }
             Gap(12.dp)
             Text("אין חניה, אם מופיעה אחת מאלה:", style = MaterialTheme.typography.titleSmall, color = Pg.Amber)
@@ -264,6 +291,6 @@ private fun WordsField(value: String, onChange: (String) -> Unit) {
         value = value, onValueChange = onChange, minLines = 3,
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Pg.Ink),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pg.Mint, unfocusedBorderColor = Pg.Line, cursorColor = Pg.Mint)
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pg.Accent, unfocusedBorderColor = Pg.Line, cursorColor = Pg.Accent)
     )
 }

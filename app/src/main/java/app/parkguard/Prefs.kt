@@ -88,6 +88,10 @@ class Prefs(context: Context) {
     var miuiBatteryConfirmed: Boolean
         get() = sp.getBoolean("miuiBatteryOk", false)
         set(v) = sp.edit().putBoolean("miuiBatteryOk", v).apply()
+    /** "system", "light" or "dark". */
+    var themeMode: String
+        get() = sp.getString("themeMode", "system") ?: "system"
+        set(v) = sp.edit().putString("themeMode", v).apply()
     var setupSeen: Boolean
         get() = sp.getBoolean("setupSeen", false)
         set(v) = sp.edit().putBoolean("setupSeen", v).apply()

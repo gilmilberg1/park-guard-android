@@ -13,6 +13,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
 import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.paletteFor
 import app.parkguard.ui.SettingsActions
 import app.parkguard.ui.SettingsScreen
 import app.parkguard.ui.SettingsState
@@ -38,12 +39,13 @@ class SettingsActivity : AppCompatActivity() {
             },
             learn = { startActivity(Intent(this, LearnActivity::class.java)) },
             setup = { startActivity(Intent(this, SetupActivity::class.java)) },
-            testLeave = { scheduleTestAlert() },
+            testLeave = { TestAlert.schedule(this) },
             back = { finish() },
+            setTheme = { prefs.themeMode = it; tick.intValue++ },
         )
         setContent {
             tick.intValue
-            ParkGuardTheme { SettingsScreen(state(), a) }
+            ParkGuardTheme(paletteFor(prefs.themeMode)) { SettingsScreen(state(), a) }
         }
     }
 
@@ -58,23 +60,8 @@ class SettingsActivity : AppCompatActivity() {
         repeatMinutes = prefs.repeatMinutes, maxRepeats = prefs.maxRepeats,
         version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" },
         active = prefs.active,
+        themeMode = prefs.themeMode,
     )
-
-    /** Fires the real leaving-parking alert in 10 seconds, so it can be seen on the lock screen too. */
-    private fun scheduleTestAlert() {
-        if (!Perms.notifications(this)) {
-            Toast.makeText(this, "צריך קודם לאשר התראות בהגדרה הראשונה", Toast.LENGTH_LONG).show()
-            return
-        }
-        val am = getSystemService(AlarmManager::class.java)
-        val pi = PendingIntent.getBroadcast(this, 50, Intent(this, TestAlertReceiver::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val at = SystemClock.elapsedRealtime() + 10_000L
-        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
-        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
-        else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
-        Toast.makeText(this, "ההתראה תקפוץ בעוד 10 שניות. אפשר לנעול את המסך.", Toast.LENGTH_LONG).show()
-    }
 
     private fun choose(title: String, options: List<Int>, suffix: String, onPick: (Int) -> Unit) {
         AlertDialog.Builder(this)

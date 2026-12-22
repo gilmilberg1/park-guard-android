@@ -37,6 +37,12 @@ import app.parkguard.ui.MainActions
 import app.parkguard.ui.MainScreen
 import app.parkguard.ui.MainState
 import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.PgPalette
+import app.parkguard.ui.DarkPalette
+import app.parkguard.ui.PaperPalette
+import app.parkguard.ui.IcePalette
+import app.parkguard.ui.MonoPalette
+import app.parkguard.ui.IdleStyle
 import app.parkguard.ui.SettingsActions
 import app.parkguard.ui.SettingsScreen
 import app.parkguard.ui.SettingsState
@@ -62,9 +68,9 @@ class ScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun shot(name: String, tall: Boolean = false, content: @Composable () -> Unit) {
+    private fun shot(name: String, tall: Boolean = false, palette: PgPalette = DarkPalette, content: @Composable () -> Unit) {
         if (tall) RuntimeEnvironment.setQualifiers("+h1500dp")
-        compose.setContent { ParkGuardTheme { content() } }
+        compose.setContent { ParkGuardTheme(palette) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
@@ -80,12 +86,39 @@ class ScreenshotTest {
         carName = "MyCar", history = history
     )
 
+    private val idleState = MainState(
+        active = false, carName = "MyCar", history = history, greeting = "ערב טוב",
+        weekCount = 5, weekAlerts = 2, weekTime = "6:40",
+        weekBars = listOf(0.35f, 0.8f, 0.2f, 1f, 0.55f, 0f, 0f), todayIndex = 2
+    )
+
+    // Idle-screen proposals (dark)
+    @Test fun idleSimple() = shot("10_idle_simple") { MainScreen(idleState, MainActions(), IdleStyle.Simple) }
+    @Test fun idleDashboard() = shot("11_idle_dashboard") { MainScreen(idleState, MainActions(), IdleStyle.Dashboard) }
+    @Test fun idleCar() = shot("12_idle_car") { MainScreen(idleState, MainActions(), IdleStyle.CarHero) }
+    @Test fun idleWeek() = shot("13_idle_week") { MainScreen(idleState, MainActions(), IdleStyle.Week) }
+
+    // Light-look proposals
+    private val lights = listOf("paper" to PaperPalette, "ice" to IcePalette, "mono" to MonoPalette)
+    private fun settingsState(mode: String) = SettingsState(true, true, true, "MyCar", 300, 2, 5, "1.4", true, themeMode = mode)
+
+    @Test fun lightPaperActive() = shot("20_paper_active", palette = PaperPalette) { MainScreen(active, MainActions()) }
+    @Test fun lightPaperIdle() = shot("21_paper_idle", palette = PaperPalette) { MainScreen(idleState, MainActions(), IdleStyle.Dashboard) }
+    @Test fun lightPaperSettings() = shot("22_paper_settings", palette = PaperPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+    @Test fun lightIceActive() = shot("30_ice_active", palette = IcePalette) { MainScreen(active, MainActions()) }
+    @Test fun lightIceIdle() = shot("31_ice_idle", palette = IcePalette) { MainScreen(idleState, MainActions(), IdleStyle.Dashboard) }
+    @Test fun lightIceSettings() = shot("32_ice_settings", palette = IcePalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+    @Test fun lightMonoActive() = shot("40_mono_active", palette = MonoPalette) { MainScreen(active, MainActions()) }
+    @Test fun lightMonoIdle() = shot("41_mono_idle", palette = MonoPalette) { MainScreen(idleState, MainActions(), IdleStyle.Dashboard) }
+    @Test fun lightMonoSettings() = shot("42_mono_settings", palette = MonoPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+    @Test fun darkSettingsTheme() = shot("50_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
+
     @Test fun mainActive() = shot("01_main_active") { MainScreen(active, MainActions()) }
     @Test fun mainActiveFull() = shot("01b_main_active_full", tall = true) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = shot("01c_main_alerting") {
         MainScreen(active.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())
     }
-    @Test fun mainIdle() = shot("02_main_idle") { MainScreen(MainState(active = false, carName = "MyCar", history = history), MainActions()) }
+    @Test fun mainIdle() = shot("02_main_idle") { MainScreen(idleState, MainActions(), IdleStyle.Simple) }
 
     @Test fun lockAlert() = shot("04_lock_screen") {
         AlertScreen(AlertState("17:42", "17:26", "20:00", "הטלפון התחבר עכשיו לרכב.", 2, fixedPhase = 0.35f), AlertActions())
