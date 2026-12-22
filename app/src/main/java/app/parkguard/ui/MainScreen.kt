@@ -174,7 +174,7 @@ private fun History(s: MainState) {
 @Composable
 private fun Glow(content: @Composable () -> Unit) {
     val p = Pg
-    val m = if (p.glow) Modifier.fillMaxWidth().drawBehind {
+    val m = if (p.glow) Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).drawBehind {
         drawRect(
             Brush.radialGradient(
                 listOf(p.Highlight.copy(alpha = 0.14f), Color.Transparent),
