@@ -163,6 +163,9 @@ private fun MapView(modifier: Modifier, s: MainState) {
     val tint = remember(p.isDark) { mapTint(p.isDark) }
     val still = LocalMapImage.current
     var failed by remember { mutableIntStateOf(0) }
+    // Light look: the drawn map (MapLibre). null while it loads, false if it can't, and then the 1.4 tiles.
+    var vector by remember { mutableStateOf<Boolean?>(null) }
+    val useVector = still == null && !p.isDark && vector != false
 
     Box(modifier.onSizeChanged { size = it }) {
         if (center == null || size == IntSize.Zero) {
@@ -183,7 +186,11 @@ private fun MapView(modifier: Modifier, s: MainState) {
             val x1 = floor((ox + w) / tilePx).toInt()
             val y0 = floor(oy / tilePx).toInt()
             val y1 = floor((oy + h) / tilePx).toInt()
-            LaunchedEffect(z, x0, x1, y0, y1) {
+            if (useVector) {
+                Canvas(Modifier.fillMaxSize()) { drawRect(land) }
+                VectorMap(Modifier.fillMaxSize(), center, zf - 1, ay / h, size.height) { vector = it }
+            }
+            if (!useVector) LaunchedEffect(z, x0, x1, y0, y1) {
                 failed = 0
                 for (tx in x0..x1) for (ty in y0..y1) {
                     val k = "$z-$tx-$ty"
@@ -202,9 +209,10 @@ private fun MapView(modifier: Modifier, s: MainState) {
             )
             val ringPx = (s.radiusM / (TileMath.metersPerTile(center.lat, z.toDouble()) / tilePx)).toFloat()
             Canvas(Modifier.fillMaxSize()) {
-                drawRect(land)
+                if (!useVector) drawRect(land)
                 val side = kotlin.math.ceil(tilePx).toInt() + 1
-                if (still != null) drawImage(still, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
+                if (useVector) Unit
+                else if (still != null) drawImage(still, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
                 else for (tx in x0..x1) for (ty in y0..y1) {
                     val img = tiles["$z-$tx-$ty"] ?: continue
                     drawImage(
@@ -230,7 +238,7 @@ private fun MapView(modifier: Modifier, s: MainState) {
         val note = when {
             center == null && s.active -> "אין מיקום לחניה הזאת"
             center == null -> "המיקום שלך יופיע כאן"
-            tiles.isEmpty() && failed > 0 -> "המפה לא נטענה. אין חיבור לאינטרנט?"
+            !useVector && still == null && tiles.isEmpty() && failed > 0 -> "המפה לא נטענה. אין חיבור לאינטרנט?"
             else -> null
         }
         if (note != null) {
@@ -308,7 +316,7 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
                     MapSignal(Icons.Rounded.Straighten, s.distValue, s.distOn)
                 }
             }
-            Text(NetTileSource.ATTRIBUTION, style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr), color = p.Sub,
+            Text(if (p.isDark) NetTileSource.ATTRIBUTION else VectorStyle.ATTRIBUTION, style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr), color = p.Sub,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 32.dp)
                     .clip(RoundedCornerShape(6.dp)).background(p.Surface.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp))
         }

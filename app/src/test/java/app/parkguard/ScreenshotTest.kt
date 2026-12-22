@@ -126,8 +126,6 @@ class ScreenshotTest {
     private val mapActive get() = active.copy(pin = spot, here = near)
     private val mapIdle get() = idleState.copy(pin = spot, here = near, a11yOn = true, btReady = true, locReady = false)
 
-    @Test fun lightActive() = mapShot("90_light_active", MapPalette) { MainScreen(mapActive, MainActions()) }
-    @Test fun lightIdleRing() = mapShot("93_light_idle_ring", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun lightSettings() = shot("94_light_settings", palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
     @Test fun darkActive() = mapShot("95_dark_active", DarkPalette) { MainScreen(mapActive, MainActions()) }
     @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
@@ -147,16 +145,8 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/s_${style}_${if (idle) "idle" else "active"}.png")
     }
 
-    @Test fun stylePositronA() = styleShot("positron", MapPalette, false)
-    @Test fun stylePositronI() = styleShot("positron", MapPalette, true)
     @Test fun styleBrightA() = styleShot("bright", MapPalette, false)
     @Test fun styleBrightI() = styleShot("bright", MapPalette, true)
-    @Test fun styleLibertyA() = styleShot("liberty", MapPalette, false)
-    @Test fun styleLibertyI() = styleShot("liberty", MapPalette, true)
-    @Test fun styleDarkA() = styleShot("dark", DarkPalette, false)
-    @Test fun styleDarkI() = styleShot("dark", DarkPalette, true)
-    @Test fun styleFiordA() = styleShot("fiord", DarkPalette, false)
-    @Test fun styleFiordI() = styleShot("fiord", DarkPalette, true)
 
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {

@@ -13,8 +13,10 @@ android {
         minSdk = 26
         targetSdk = 34
         // Raise versionCode on every release so updates install over the old version.
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
+        // Only phone chips (the map library is native code); keeps the download smaller.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -61,6 +63,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    // Draws the light map (OpenFreeMap styles, no key).
+    implementation("org.maplibre.gl:android-sdk:12.3.1")
 
     // Screenshot tests: render the real screens on the build machine, to compare with the design.
     testImplementation(composeBom)

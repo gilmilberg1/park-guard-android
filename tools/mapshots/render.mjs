@@ -14,7 +14,7 @@ const states = {
   active: { at: spot, h: 420, top: 0.04 * 420, bottom: 0 },
   idle: { at: near, h: 300, top: 0, bottom: 0.10 * 300 },
 };
-const styles = ["positron", "bright", "liberty", "dark", "fiord"];
+const styles = ["bright"];
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || "/usr/bin/google-chrome",
   args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
