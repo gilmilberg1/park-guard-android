@@ -88,7 +88,7 @@ private val MapLandDark = Color(0xFF1B2226)
 private val MapPin = Color(0xFFE59A2F)
 
 /** How big the alert circle is drawn, whatever its size in meters. */
-private const val RING_DP = 92f
+private const val RING_DP = 125f
 
 private fun log2(v: Double) = ln(v) / ln(2.0)
 
