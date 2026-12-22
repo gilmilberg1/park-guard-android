@@ -103,7 +103,11 @@ class MainActions(
 )
 
 @Composable
-fun MainScreen(s: MainState, a: MainActions, idle: IdleStyle = IdleStyle.Dashboard) {
+fun MainScreen(s: MainState, a: MainActions, idle: IdleStyle = IdleStyle.Week) {
+    if (Pg.look != Look.Classic) {
+        ConceptMain(s, a)
+        return
+    }
     Column(
         Modifier.fillMaxSize().background(Pg.Bg).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(PagePadding).padding(bottom = 24.dp)
@@ -117,19 +121,23 @@ fun MainScreen(s: MainState, a: MainActions, idle: IdleStyle = IdleStyle.Dashboa
         }
         if (s.active || idle != IdleStyle.CarHero) CarSection(s, a)
         History(s)
-        if (s.missingSetup > 0) {
-            Gap(14.dp)
-            Panel(bg = Pg.AmberDim, padding = 14.dp) {
-                ListRow(title = "חסרות ${s.missingSetup} הגדרות", subtitle = "בלעדיהן הזיהוי או ההתראה לא יעבדו", titleColor = Pg.Amber, onClick = a.setup) {
-                    TextButton(onClick = a.setup) { Text("להשלמה", style = MaterialTheme.typography.titleSmall, color = Pg.Amber) }
-                }
-            }
+        SetupBanner(s, a)
+    }
+}
+
+@Composable
+internal fun SetupBanner(s: MainState, a: MainActions) {
+    if (s.missingSetup <= 0) return
+    Gap(14.dp)
+    Panel(bg = Pg.AmberDim, padding = 14.dp) {
+        ListRow(title = "חסרות ${s.missingSetup} הגדרות", subtitle = "בלעדיהן הזיהוי או ההתראה לא יעבדו", titleColor = Pg.Amber, onClick = a.setup) {
+            TextButton(onClick = a.setup) { Text("להשלמה", style = MaterialTheme.typography.titleSmall, color = Pg.Amber) }
         }
     }
 }
 
 @Composable
-private fun CarSection(s: MainState, a: MainActions) {
+internal fun CarSection(s: MainState, a: MainActions) {
     SectionTitle("הרכב שלי")
     Panel(padding = 14.dp) {
         ListRow(
@@ -151,7 +159,7 @@ private fun CarSection(s: MainState, a: MainActions) {
 }
 
 @Composable
-private fun History(s: MainState) {
+internal fun History(s: MainState) {
     if (s.history.isEmpty()) return
     SectionTitle("חניות אחרונות")
     Panel(padding = 16.dp) {
@@ -263,7 +271,7 @@ private fun IdleSimple(a: MainActions) {
 // ------------------------------------------------------------------ idle A: dashboard
 
 @Composable
-private fun ReadyChip(icon: ImageVector, label: String, ok: Boolean) {
+internal fun ReadyChip(icon: ImageVector, label: String, ok: Boolean) {
     val fg = if (ok) Pg.Highlight else Pg.Amber
     Row(
         Modifier.clip(RoundedCornerShape(14.dp)).background(if (ok) Pg.HighlightDim else Pg.AmberDim).padding(horizontal = 10.dp, vertical = 7.dp),
@@ -364,7 +372,7 @@ private fun IdleCarHero(s: MainState, a: MainActions) {
 // ------------------------------------------------------------------ idle C: your week
 
 @Composable
-private fun WeekChart(bars: List<Float>, today: Int) {
+internal fun WeekChart(bars: List<Float>, today: Int, base: Color = Pg.Surface2) {
     val p = Pg
     val days = listOf("א", "ב", "ג", "ד", "ה", "ו", "ש")
     Column {
@@ -377,7 +385,7 @@ private fun WeekChart(bars: List<Float>, today: Int) {
                 val cx = size.width - slot * i - slot / 2
                 val h = maxOf(size.height * bars.getOrElse(i) { 0f }, 6.dp.toPx())
                 drawRoundRect(
-                    if (i == today) p.Highlight else p.Surface2,
+                    if (i == today) p.Highlight else base,
                     topLeft = Offset(cx - bw / 2, size.height - h), size = Size(bw, h),
                     cornerRadius = CornerRadius(bw / 2, bw / 2)
                 )

@@ -117,8 +117,11 @@ fun SetupScreen(steps: List<SetupStep>, onTest: () -> Unit, onDone: () -> Unit) 
 
 @Composable
 fun SmallAction(label: String, color: Color = Pg.Accent, onClick: () -> Unit) {
+    val p = Pg
+    val shape = RoundedCornerShape(p.buttonRadius?.let { minOf(it, 12.dp) } ?: 20.dp)
     Button(
-        onClick = onClick, shape = RoundedCornerShape(20.dp), modifier = Modifier.height(38.dp),
+        onClick = onClick, shape = shape, modifier = Modifier.height(38.dp).hardShadow(p, shape),
+        border = if (p.outline > 0.dp) androidx.compose.foundation.BorderStroke(2.dp, p.Ink) else null,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Pg.OnAccent),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)
     ) { Text(label, style = MaterialTheme.typography.labelMedium) }
@@ -186,19 +189,26 @@ fun SettingsScreen(s: SettingsState, a: SettingsActions) {
 
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    val p = Pg
+    val outer = RoundedCornerShape(if (p.look == Look.Ticket) 10.dp else 16.dp)
+    val inner = RoundedCornerShape(if (p.look == Look.Ticket) 7.dp else 12.dp)
+    // Bold and ticket mark the choice with a solid fill; the others with a raised white chip.
+    val solid = p.outline > 0.dp || p.look == Look.Ticket
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Pg.Surface2).padding(4.dp),
+        Modifier.fillMaxWidth().hardShadow(p, outer).clip(outer).background(if (p.outline > 0.dp) p.Surface else p.Surface2)
+            .inkOutline(p, outer).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEach { (key, label) ->
             val on = key == selected
             Box(
-                Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp))
-                    .background(if (on) Pg.Surface else Color.Transparent)
+                Modifier.weight(1f).height(42.dp).clip(inner)
+                    .background(if (on) (if (solid) p.Accent else p.Surface) else Color.Transparent)
                     .clickable { onSelect(key) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Pg.Ink else Pg.Sub)
+                Text(label, style = MaterialTheme.typography.titleSmall,
+                    color = if (on) (if (solid) p.OnAccent else p.Ink) else p.Sub)
             }
         }
     }

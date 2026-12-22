@@ -49,7 +49,23 @@ data class PgPalette(
     val cardShadow: Dp = 0.dp,
     val cardBorder: Boolean = false,
     val glow: Boolean = false,
+    /** Which layout language the main screen uses. */
+    val look: Look = Look.Classic,
+    /** Card corner radius. */
+    val radius: Dp = 22.dp,
+    /** A solid ink outline around cards and buttons (0 = none). */
+    val outline: Dp = 0.dp,
+    /** A solid, unblurred ink shadow offset down and to the left (0 = none). */
+    val hardShadow: Dp = 0.dp,
+    /** Button corner radius; null = fully round. */
+    val buttonRadius: Dp? = null,
+    val headFont: FontFamily = Heebo,
+    val bodyFont: FontFamily = Heebo,
+    val numFont: FontFamily = Heebo,
+    val numWeight: FontWeight = FontWeight.Light,
 )
+
+enum class Look { Classic, Ticket, Bold, Map }
 
 val DarkPalette = PgPalette(
     name = "לילה", isDark = true,
@@ -93,41 +109,79 @@ val MonoPalette = PgPalette(
     cardBorder = true,
 )
 
+/** Light idea 1: a paper parking ticket. Serif headings, typewriter numbers, a rubber stamp. */
+val TicketPalette = PgPalette(
+    name = "כרטיס", isDark = false,
+    Bg = Color(0xFFE8E4DC), Surface = Color(0xFFFFFDF8), Surface2 = Color(0xFFF0ECE3), Line = Color(0xFFD6CFC2),
+    Ink = Color(0xFF14243B), Sub = Color(0xFF5B6372), Muted = Color(0xFF999890),
+    Accent = Color(0xFF1B3A5C), AccentDim = Color(0xFFE0E7EF), OnAccent = Color(0xFFFFFFFF),
+    Highlight = Color(0xFFBE7A1E), HighlightDim = Color(0xFFF7EAD2), Timer = Color(0xFF14243B),
+    Amber = Color(0xFFA15C07), AmberDim = Color(0xFFF7EAD2), Red = Color(0xFFC92A2A), RedDim = Color(0xFFFBE1E1),
+    cardShadow = 2.dp, look = Look.Ticket, radius = 10.dp, buttonRadius = 10.dp,
+    headFont = FrankRuhl, numFont = SpaceMono, numWeight = FontWeight.Bold,
+)
+
+/** Light idea 2: bold blocks. Thick ink outlines, hard shadows, loud colors, chunky type. */
+val BoldPalette = PgPalette(
+    name = "בלוקים", isDark = false,
+    Bg = Color(0xFFFFF4DC), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFFFE7B0), Line = Color(0xFF12233D),
+    Ink = Color(0xFF12233D), Sub = Color(0xFF45506A), Muted = Color(0xFF7A8296),
+    Accent = Color(0xFF1B3A5C), AccentDim = Color(0xFFD6EAF6), OnAccent = Color(0xFFFFFFFF),
+    Highlight = Color(0xFF1B3A5C), HighlightDim = Color(0xFFBFE0F3), Timer = Color(0xFF12233D),
+    Amber = Color(0xFFC25E00), AmberDim = Color(0xFFFFE0B8), Red = Color(0xFFD92D2D), RedDim = Color(0xFFFFD6D6),
+    look = Look.Bold, radius = 16.dp, outline = 2.5.dp, hardShadow = 5.dp, buttonRadius = 14.dp,
+    headFont = Rubik, bodyFont = Rubik, numFont = Rubik, numWeight = FontWeight.Black,
+)
+
+/** Light idea 3: the map. Where you parked is the screen; everything else sits on a sheet over it. */
+val MapPalette = PgPalette(
+    name = "מפה", isDark = false,
+    Bg = Color(0xFFF2EFE8), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFF0F3F6), Line = Color(0xFFE2E6EB),
+    Ink = Color(0xFF14243B), Sub = Color(0xFF5A6676), Muted = Color(0xFF95A0AC),
+    Accent = Color(0xFF1B3A5C), AccentDim = Color(0xFFE0E8F1), OnAccent = Color(0xFFFFFFFF),
+    Highlight = Color(0xFF2B86BE), HighlightDim = Color(0xFFDCEEF8), Timer = Color(0xFF14243B),
+    Amber = Color(0xFFC26A00), AmberDim = Color(0xFFFDEFD9), Red = Color(0xFFDC2626), RedDim = Color(0xFFFDE2E2),
+    cardShadow = 4.dp, look = Look.Map, radius = 24.dp,
+)
+
 val LocalPg = staticCompositionLocalOf { DarkPalette }
 
 /** The current palette. Read it outside Canvas blocks, which are not composable. */
 val Pg: PgPalette
     @Composable @ReadOnlyComposable get() = LocalPg.current
 
-val Heebo = FontFamily(
-    Font(R.font.heebo_light, FontWeight.Light),
-    Font(R.font.heebo_regular, FontWeight.Normal),
-    Font(R.font.heebo_medium, FontWeight.Medium),
-    Font(R.font.heebo_semibold, FontWeight.SemiBold),
-    Font(R.font.heebo_bold, FontWeight.Bold),
-    Font(R.font.heebo_extrabold, FontWeight.ExtraBold),
+
+
+
+
+private fun style(f: FontFamily, size: Int, weight: FontWeight, line: Int, spacing: Double = 0.0) = TextStyle(
+    fontFamily = f, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp
 )
 
-private fun style(size: Int, weight: FontWeight, line: Int, spacing: Double = 0.0) = TextStyle(
-    fontFamily = Heebo, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp
-)
-
-private val PgTypography = Typography(
-    displayLarge = style(104, FontWeight.Light, 104, -2.0),
-    displayMedium = style(56, FontWeight.Light, 60, -1.0),
-    headlineLarge = style(30, FontWeight.Bold, 36),
-    headlineMedium = style(26, FontWeight.Bold, 32),
-    headlineSmall = style(22, FontWeight.Bold, 28),
-    titleLarge = style(20, FontWeight.SemiBold, 26),
-    titleMedium = style(17, FontWeight.SemiBold, 24),
-    titleSmall = style(15, FontWeight.SemiBold, 20),
-    bodyLarge = style(16, FontWeight.Normal, 24),
-    bodyMedium = style(14, FontWeight.Normal, 20),
-    bodySmall = style(12, FontWeight.Normal, 16),
-    labelLarge = style(16, FontWeight.Bold, 20),
-    labelMedium = style(13, FontWeight.Medium, 16),
-    labelSmall = style(11, FontWeight.Medium, 14),
-)
+private fun typography(p: PgPalette): Typography {
+    val h = p.headFont
+    val b = p.bodyFont
+    val n = p.numFont
+    // Serif and chunky heads read better a step heavier.
+    val semi = if (h == Heebo) FontWeight.SemiBold else FontWeight.Bold
+    val bold = if (h == Rubik) FontWeight.Black else FontWeight.Bold
+    return Typography(
+        displayLarge = style(n, 104, p.numWeight, 104, -2.0),
+        displayMedium = style(n, 56, p.numWeight, 60, -1.0),
+        headlineLarge = style(h, 30, bold, 36),
+        headlineMedium = style(h, 26, bold, 32),
+        headlineSmall = style(h, 22, bold, 28),
+        titleLarge = style(h, 20, semi, 26),
+        titleMedium = style(h, 17, semi, 24),
+        titleSmall = style(b, 15, if (b == Heebo) FontWeight.SemiBold else FontWeight.Medium, 20),
+        bodyLarge = style(b, 16, FontWeight.Normal, 24),
+        bodyMedium = style(b, 14, FontWeight.Normal, 20),
+        bodySmall = style(b, 12, FontWeight.Normal, 16),
+        labelLarge = style(b, 16, FontWeight.Bold, 20),
+        labelMedium = style(b, 13, FontWeight.Medium, 16),
+        labelSmall = style(b, 11, FontWeight.Medium, 14),
+    )
+}
 
 private fun scheme(p: PgPalette) = if (p.isDark) darkColorScheme(
     primary = p.Accent, onPrimary = p.OnAccent, primaryContainer = p.AccentDim, onPrimaryContainer = p.Accent,
@@ -162,7 +216,7 @@ fun paletteFor(mode: String, light: PgPalette = PaperPalette): PgPalette = when 
 /** Always right to left, because the whole app is in Hebrew. */
 @Composable
 fun ParkGuardTheme(palette: PgPalette = DarkPalette, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme(palette), typography = PgTypography, shapes = PgShapes) {
+    MaterialTheme(colorScheme = scheme(palette), typography = typography(palette), shapes = PgShapes) {
         CompositionLocalProvider(LocalPg provides palette, LocalLayoutDirection provides LayoutDirection.Rtl) {
             content()
         }

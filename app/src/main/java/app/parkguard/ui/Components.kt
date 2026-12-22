@@ -1,5 +1,9 @@
 package app.parkguard.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import app.parkguard.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,29 +57,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The app mark: a mint shield with a P. */
+/** A solid ink shadow behind the shape, offset down and to the left, for the bold look. */
+fun Modifier.hardShadow(p: PgPalette, shape: Shape): Modifier =
+    if (p.hardShadow <= 0.dp) this else drawBehind {
+        val o = p.hardShadow.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        translate(-o, o) { drawOutline(outline, p.Ink) }
+    }
+
+/** The ink outline of the bold look, or nothing. */
+fun Modifier.inkOutline(p: PgPalette, shape: Shape): Modifier =
+    if (p.outline <= 0.dp) this else border(p.outline, p.Ink, shape)
+
+/** The app mark: gil's icon (navy square, the P ribbon with a shield, the car driving off). */
 @Composable
 fun Logo(size: Dp = 32.dp) {
-    val shield = Pg.Accent
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) {
-            val s = this.size.minDimension
-            val cx = this.size.width / 2
-            val cy = this.size.height / 2
-            val p = Path().apply {
-                moveTo(cx, cy - s * .5f)
-                lineTo(cx + s * .42f, cy - s * .34f)
-                lineTo(cx + s * .42f, cy + s * .02f)
-                quadraticTo(cx + s * .4f, cy + s * .34f, cx, cy + s * .5f)
-                quadraticTo(cx - s * .4f, cy + s * .34f, cx - s * .42f, cy + s * .02f)
-                lineTo(cx - s * .42f, cy - s * .34f)
-                close()
-            }
-            drawPath(p, shield)
-        }
-        Text("P", color = Pg.OnAccent, fontFamily = Heebo, fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.5f).sp, modifier = Modifier.padding(bottom = (size.value * 0.04f).dp))
-    }
+    Image(
+        painterResource(R.drawable.brand_mark), contentDescription = null,
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.22f))
+    )
 }
 
 /** Page header: logo and title on the right, settings on the left. */
@@ -81,15 +85,26 @@ fun TopBar(title: String, onSettings: (() -> Unit)? = null, onBack: (() -> Unit)
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Logo(30.dp)
+        Logo(34.dp)
         Spacer(Modifier.width(12.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = Pg.Ink, modifier = Modifier.weight(1f))
         if (onSettings != null) {
-            FilledTonalIconButton(
-                onClick = onSettings,
-                modifier = Modifier.size(44.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Pg.Surface2, contentColor = Pg.Ink)
-            ) { Icon(Icons.Outlined.Settings, contentDescription = "הגדרות", modifier = Modifier.size(22.dp)) }
+            val p = Pg
+            if (p.outline > 0.dp || p.look == Look.Ticket) {
+                val shape = RoundedCornerShape(if (p.look == Look.Ticket) 10.dp else 14.dp)
+                Box(
+                    Modifier.size(44.dp).hardShadow(p, shape).clip(shape).background(p.Surface)
+                        .inkOutline(p, shape).then(if (p.outline > 0.dp) Modifier else Modifier.border(1.dp, p.Line, shape))
+                        .clickable { onSettings() },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Outlined.Settings, contentDescription = "הגדרות", tint = p.Ink, modifier = Modifier.size(22.dp)) }
+            } else {
+                FilledTonalIconButton(
+                    onClick = onSettings,
+                    modifier = Modifier.size(44.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Pg.Surface2, contentColor = Pg.Ink)
+                ) { Icon(Icons.Outlined.Settings, contentDescription = "הגדרות", modifier = Modifier.size(22.dp)) }
+            }
         }
         if (onBack != null) {
             Text("סגור", style = MaterialTheme.typography.titleSmall, color = Pg.Accent,
@@ -100,8 +115,9 @@ fun TopBar(title: String, onSettings: (() -> Unit)? = null, onBack: (() -> Unit)
 
 @Composable
 fun Chip(text: String, bg: Color = Pg.HighlightDim, fg: Color = Pg.Highlight, dot: Boolean = true) {
+    val p = Pg
     Row(
-        Modifier.clip(CircleShape).background(bg).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.clip(CircleShape).background(bg).inkOutline(p, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (dot) {
@@ -114,10 +130,13 @@ fun Chip(text: String, bg: Color = Pg.HighlightDim, fg: Color = Pg.Highlight, do
 
 @Composable
 fun PrimaryButton(text: String, icon: ImageVector? = null, color: Color = Pg.Accent, height: Dp = 58.dp, onClick: () -> Unit) {
+    val p = Pg
+    val shape = RoundedCornerShape(p.buttonRadius ?: (height / 2))
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(height),
-        shape = RoundedCornerShape(height / 2),
+        modifier = Modifier.fillMaxWidth().height(height).hardShadow(p, shape),
+        shape = shape,
+        border = if (p.outline > 0.dp) BorderStroke(p.outline, p.Ink) else null,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Pg.OnAccent),
         contentPadding = PaddingValues(horizontal = 20.dp)
     ) {
@@ -131,16 +150,19 @@ fun PrimaryButton(text: String, icon: ImageVector? = null, color: Color = Pg.Acc
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), height: Dp = 54.dp, filled: Boolean = false, onClick: () -> Unit) {
+    val p = Pg
+    val shape = RoundedCornerShape(p.buttonRadius ?: (height / 2))
     if (filled) {
         Button(
-            onClick = onClick, modifier = modifier.height(height), shape = RoundedCornerShape(height / 2),
+            onClick = onClick, modifier = modifier.height(height).hardShadow(p, shape), shape = shape,
+            border = if (p.outline > 0.dp) BorderStroke(p.outline, p.Ink) else null,
             colors = ButtonDefaults.buttonColors(containerColor = Pg.Surface2, contentColor = Pg.Ink)
         ) { Text(text, style = MaterialTheme.typography.titleSmall) }
     } else {
         OutlinedButton(
-            onClick = onClick, modifier = modifier.height(height), shape = RoundedCornerShape(height / 2),
-            border = androidx.compose.foundation.BorderStroke(1.5.dp, Pg.Line),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Pg.Ink)
+            onClick = onClick, modifier = modifier.height(height).hardShadow(p, shape), shape = shape,
+            border = BorderStroke(if (p.outline > 0.dp) p.outline else 1.5.dp, if (p.outline > 0.dp) p.Ink else Pg.Line),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Pg.Ink, containerColor = if (p.outline > 0.dp) p.Surface else Color.Transparent)
         ) { Text(text, style = MaterialTheme.typography.titleSmall) }
     }
 }
@@ -160,12 +182,13 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = Pg
-    val shape = RoundedCornerShape(22.dp)
-    var m = modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(p.radius)
+    var m = modifier.fillMaxWidth().hardShadow(p, shape)
     if (p.cardShadow > 0.dp && bg == p.Surface) m = m.shadow(p.cardShadow, shape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
     m = m.clip(shape).background(bg)
     when {
-        border != null -> m = m.border(1.5.dp, border, shape)
+        border != null -> m = m.border(maxOf(1.5.dp, p.outline), border, shape)
+        p.outline > 0.dp -> m = m.inkOutline(p, shape)
         p.cardBorder && bg == p.Surface -> m = m.border(1.dp, p.Line, shape)
     }
     Column(m.padding(padding), content = content)
