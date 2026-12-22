@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.text.SimpleDateFormat
@@ -21,8 +22,8 @@ object Alerts {
     private const val CH_ALERT = "parking_alert_v1"
     const val ID_ONGOING = 1
     const val ID_ALERT = 2
-    const val TEAL = 0xFF0D6E68.toInt()
-    const val RED = 0xFFC82828.toInt()
+    const val MINT = 0xFF5EEAD4.toInt()
+    const val RED = 0xFFFF5C5C.toInt()
 
     fun ensureChannels(c: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -76,42 +77,59 @@ object Alerts {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
+        val text = if (p.endTime > 0) "פנגו תסיים לבד ב-${time(p.endTime)}. אזכיר לך לעצור כשתצא."
+        else "אזכיר לך לעצור כשתצא מהחניה."
         val n = NotificationCompat.Builder(c, CH_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_shield)
-            .setColor(TEAL)
-            .setContentTitle("חניה פעילה בפנגו")
-            .setContentText(
-                "מ-${time(p.startTime)}" +
-                    (if (p.endTime > 0) ", פנגו תסיים אותה לבד ב-${time(p.endTime)}" else "") +
-                    ". אזכיר לך לעצור כשתצא מהחניה."
-            )
+            .setColor(MINT)
+            .setContentTitle("חניה פעילה בפנגו · מ-${time(p.startTime)}")
+            .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(true)
             .setWhen(p.startTime)
+            .setUsesChronometer(true)
             .setContentIntent(mainIntent(c))
             .addAction(0, "פתח את פנגו", openPangoIntent(c))
-            .addAction(0, "סיימתי, עצרתי", action(c, ActionReceiver.STOPPED, 21))
+            .addAction(0, "עצרתי", action(c, ActionReceiver.STOPPED, 21))
             .build()
         try { NotificationManagerCompat.from(c).notify(ID_ONGOING, n) } catch (e: SecurityException) { }
     }
+
+    private fun alertViews(c: Context, layout: Int, title: String, text: String): RemoteViews =
+        RemoteViews(c.packageName, layout).apply {
+            setTextViewText(R.id.title, title)
+            setTextViewText(R.id.text, text)
+            setOnClickPendingIntent(R.id.btn_open, openPangoIntent(c))
+            if (layout != R.layout.notif_alert_small) {
+                setOnClickPendingIntent(R.id.btn_stopped, action(c, ActionReceiver.STOPPED, 22))
+                setOnClickPendingIntent(R.id.btn_parked, action(c, ActionReceiver.STILL_PARKED, 23))
+            }
+        }
+
+    private fun fullScreenIntent(c: Context): PendingIntent = PendingIntent.getActivity(
+        c, 12, Intent(c, AlertActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     @Suppress("MissingPermission")
     fun showAlert(c: Context, reason: String, count: Int, max: Int, test: Boolean = false) {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
-        val since = if (test) "בדיקה" else "מ-${time(p.startTime)}"
-        val body = if (test) "זו התראת ניסיון. כך תיראה ההתראה כשתצא מהחניה."
-        else "החניה בפנגו עדיין פעילה ($since). $reason"
-        val sub = if (count > 1) "תזכורת $count מתוך $max" else null
+        val title = if (count > 1) "פנגו עדיין פעילה · תזכורת $count מתוך $max" else "נראה שיצאת מהחניה"
+        val text = if (test) "זו התראת ניסיון. כך תיראה ההתראה כשתצא מהחניה."
+        else "פנגו פעילה מ-${time(p.startTime)}. $reason"
         val b = NotificationCompat.Builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_shield)
             .setColor(RED)
-            .setColorized(false)
-            .setContentTitle("נראה שיצאת מהחניה")
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(alertViews(c, R.layout.notif_alert_small, title, text))
+            .setCustomHeadsUpContentView(alertViews(c, R.layout.notif_alert_headsup, title, text))
+            .setCustomBigContentView(alertViews(c, R.layout.notif_alert_big, title, text))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -120,10 +138,8 @@ object Alerts {
             .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(mainIntent(c))
-            .addAction(0, "פתח את פנגו", openPangoIntent(c))
-            .addAction(0, "כבר עצרתי", action(c, ActionReceiver.STOPPED, 22))
-            .addAction(0, "עדיין חונה", action(c, ActionReceiver.STILL_PARKED, 23))
-        if (sub != null) b.setSubText(sub)
+        // On the lock screen, show the full alert screen, like an alarm clock.
+        if (!test || p.active) b.setFullScreenIntent(fullScreenIntent(c), true)
         try { NotificationManagerCompat.from(c).notify(ID_ALERT, b.build()) } catch (e: SecurityException) { }
     }
 

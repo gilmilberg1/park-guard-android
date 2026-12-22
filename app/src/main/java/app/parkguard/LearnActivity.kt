@@ -33,12 +33,12 @@ class LearnActivity : AppCompatActivity() {
 
     private fun render() {
         content.removeAllViews()
-        val top = content.card(Ui.TEAL_L, 0xFFB4DCD6.toInt())
+        val top = content.card(Ui.MINT_D, 0)
         val sw = MaterialSwitch(this).apply {
             isChecked = prefs.learnMode
             setOnCheckedChangeListener { _, v -> prefs.learnMode = v }
         }
-        top.row(null, "מקליט את המסכים של פנגו", null, sw, titleColor = Ui.TEAL)
+        top.row(null, "מקליט את המסכים של פנגו", null, sw, titleColor = Ui.MINT)
         top.text("הפעל, פתח את פנגו, הפעל ועצור חניה כרגיל, וחזור לכאן. אני שומר את המילים שמופיעות במסך, ורק של פנגו.", 14f)
         if (!PangoAccessibilityService.isEnabled(this)) {
             top.text("קריאת המסך עדיין כבויה, אז שום דבר לא ייקלט. אפשר להפעיל אותה בהגדרה הראשונה.", 14f, bold = true, color = Ui.AMBER, topDp = 8)
@@ -56,9 +56,9 @@ class LearnActivity : AppCompatActivity() {
             val o = caps.getJSONObject(i)
             val c = content.card(padDp = 14)
             val (label, bg, fg) = when (o.optString("r")) {
-                "active" -> Triple("זוהה: חניה פעילה", Ui.GREEN_L, Ui.GREEN)
-                "stopped" -> Triple("זוהה: אין חניה", Ui.AMBER_L, Ui.AMBER)
-                else -> Triple("לא זוהה כלום", 0xFFEBEEF2.toInt(), Ui.SUB)
+                "active" -> Triple("זוהה: חניה פעילה", Ui.MINT_D, Ui.MINT)
+                "stopped" -> Triple("זוהה: אין חניה", Ui.AMBER_D, Ui.AMBER)
+                else -> Triple("לא זוהה כלום", Ui.SURF2, Ui.SUB)
             }
             c.row(null, "מסך פנגו · ${fmt.format(Date(o.getLong("t")))}", null, pill(label, bg, fg, 13f))
             c.text("לחץ על מילה כדי להוסיף אותה לזיהוי:", 13f, color = Ui.MUTED)
@@ -74,7 +74,7 @@ class LearnActivity : AppCompatActivity() {
 
         content.section("מילים לזיהוי")
         val k = content.card()
-        k.text("חניה פעילה, אם מופיעה אחת מאלה:", 15f, bold = true, color = Ui.GREEN)
+        k.text("חניה פעילה, אם מופיעה אחת מאלה:", 15f, bold = true, color = Ui.MINT)
         val activeEdit = editor(prefs.activeWords)
         k.addView(activeEdit)
         k.space(12)
@@ -108,6 +108,8 @@ class LearnActivity : AppCompatActivity() {
         gravity = Gravity.TOP or Gravity.START
         textDirection = android.view.View.TEXT_DIRECTION_RTL
         textSize = 16f
+        setTextColor(Ui.INK)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(Ui.LINE)
     }
 
     private fun addWordDialog(word: String) {

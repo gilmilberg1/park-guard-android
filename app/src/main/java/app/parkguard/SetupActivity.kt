@@ -44,65 +44,65 @@ class SetupActivity : AppCompatActivity() {
         content.removeAllViews()
         val st = status(this)
         val done = st.count { it }
-        content.text("$done מתוך ${st.size} מוכנים", 16f, bold = true, color = Ui.TEAL)
+        content.text("$done מתוך ${st.size} מוכנים", 16f, bold = true, color = Ui.MINT)
         val bar = LinearProgressIndicator(this).apply {
             max = st.size
             setProgressCompat(done, false)
             trackCornerRadius = dp(4)
             trackThickness = dp(8)
-            setIndicatorColor(Ui.TEAL)
-            trackColor = 0xFFEBEEF2.toInt()
+            setIndicatorColor(Ui.MINT)
+            trackColor = Ui.SURF2
             layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
         }
         content.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(6); bottomMargin = dp(14)
         })
 
-        step(st[0], "🔔", "התראות", "כדי שההתראה תקפוץ עם צליל ורטט") { askNotifications() }
+        step(st[0], IconView.Kind.BELL, "התראות", "כדי שההתראה תקפוץ עם צליל ורטט") { askNotifications() }
 
-        step(st[1], "👁️", "קריאת מסך (נגישות)",
+        step(st[1], IconView.Kind.EYE, "קריאת מסך (נגישות)",
             "קורא רק את המסך של פנגו, שום אפליקציה אחרת. במסך שייפתח: אפליקציות שהורדו ← Park Guard ← הפעל.") {
             openSafe(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         if (!st[1]) {
-            val hint = content.card(Ui.WHITE, Ui.LINE, 14)
+            val hint = content.card(Ui.SURF, 0, 14)
             hint.text("אם כתוב \"הגדרה מוגבלת\" ואי אפשר להפעיל: פתח את פרטי האפליקציה, לחץ על שלוש הנקודות למעלה, בחר \"אפשר הגדרות מוגבלות\", וחזור לכאן.", 14f, color = Ui.SUB)
             hint.space(8)
             hint.addView(smallButton("פתח פרטי אפליקציה", filled = false) { openAppDetails() })
         }
 
-        step(st[2], "🚗", "בחירת הרכב", carSub()) { CarPicker.show(this) { render() } }
+        step(st[2], IconView.Kind.CAR, "בחירת הרכב", carSub()) { CarPicker.show(this) { render() } }
 
-        step(st[3], "📍", "מיקום וזיהוי נסיעה", "למדוד מרחק מהחניה ולזהות שאתה בנסיעה. במיקום בחר \"אפשר כל הזמן\".") { askLocation() }
+        step(st[3], IconView.Kind.PIN, "מיקום וזיהוי נסיעה", "למדוד מרחק מהחניה ולזהות שאתה בנסיעה. במיקום בחר \"אפשר כל הזמן\".") { askLocation() }
 
-        step(st[4], "🔋", "סוללה: ללא הגבלות", "בלי זה הטלפון עלול לעצור את האפליקציה ברקע", confirm = isXiaomi() && batteryIgnored() && !prefs.miuiBatteryConfirmed,
+        step(st[4], IconView.Kind.BATTERY, "סוללה: ללא הגבלות", "בלי זה הטלפון עלול לעצור את האפליקציה ברקע", confirm = isXiaomi() && batteryIgnored() && !prefs.miuiBatteryConfirmed,
             onConfirm = { prefs.miuiBatteryConfirmed = true; render() }) { askBattery() }
 
-        step(st[5], "🚀", "הפעלה אוטומטית", if (isXiaomi()) "הגדרה של שיאומי, כדי לעבוד גם אחרי הפעלה מחדש. הפעל את Park Guard ברשימה." else "לא נדרש בטלפון הזה",
+        step(st[5], IconView.Kind.POWER, "הפעלה אוטומטית", if (isXiaomi()) "הגדרה של שיאומי, כדי לעבוד גם אחרי הפעלה מחדש. הפעל את Park Guard ברשימה." else "לא נדרש בטלפון הזה",
             confirm = isXiaomi() && !prefs.autostartConfirmed, onConfirm = { prefs.autostartConfirmed = true; render() }) { openAutostart() }
 
         content.space(8)
-        content.button("שלח לי התראת ניסיון", BtnKind.TONAL) {
+        content.button("שלח לי התראת ניסיון", BtnKind.QUIET) {
             if (!Perms.notifications(this)) askNotifications() else Alerts.showAlert(this, "", 1, 1, test = true)
         }
         content.button("סיום", BtnKind.PRIMARY) { finish() }
     }
 
     private fun step(
-        ok: Boolean, emoji: String, title: String, sub: String,
+        ok: Boolean, kind: IconView.Kind, title: String, sub: String,
         confirm: Boolean = false, onConfirm: (() -> Unit)? = null, action: () -> Unit
     ) {
-        val c = if (ok) content.card() else content.card(Ui.AMBER_L, Ui.AMBER_B)
-        val end = if (ok) tv("✅", 24f) else {
+        val c = if (ok) content.card() else content.card(Ui.SURF, Ui.AMBER)
+        val end = if (ok) sized(icon(IconView.Kind.CHECK, Ui.MINT), 30) else {
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-            box.addView(smallButton("פתח הגדרה") { action() })
+            box.addView(smallButton("פתח הגדרה", accent = Ui.AMBER) { action() })
             if (confirm && onConfirm != null) {
                 box.addView(smallButton("סימנתי", filled = false) { onConfirm() },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
             }
             box
         }
-        c.row(emoji, title, sub, end)
+        c.row(icon(kind, if (ok) Ui.MINT else Ui.AMBER), title, sub, end)
     }
 
     private fun carSub(): String = when {

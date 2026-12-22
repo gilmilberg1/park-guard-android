@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ParkGuard" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/teal</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">@color/teal_light</item>
-        <item name="colorOnPrimaryContainer">@color/teal</item>
-        <item name="colorSecondary">@color/teal</item>
-        <item name="android:colorBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">@color/bg</item>
+    <style name="Theme.ParkGuard" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#5EEAD4</item>
+        <item name="colorOnPrimary">#0C1012</item>
+        <item name="colorPrimaryContainer">#123C37</item>
+        <item name="colorOnPrimaryContainer">#5EEAD4</item>
+        <item name="colorSecondary">#5EEAD4</item>
+        <item name="colorOnSecondary">#0C1012</item>
+        <item name="colorSurface">#171D20</item>
+        <item name="colorOnSurface">#E8EEF0</item>
+        <item name="android:colorBackground">#0C1012</item>
+        <item name="android:statusBarColor">#0C1012</item>
+        <item name="android:navigationBarColor">#0C1012</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+
+    <style name="Theme.ParkGuard.Alert" parent="Theme.ParkGuard">
+        <item name="android:windowBackground">@color/alert_bg</item>
+        <item name="android:statusBarColor">#08080A</item>
+        <item name="android:navigationBarColor">#08080A</item>
     </style>
 </resources>

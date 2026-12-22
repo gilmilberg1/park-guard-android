@@ -25,7 +25,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun render() {
         content.removeAllViews()
-        content.text("מתי להתריע שיצאת", 17f, bold = true, color = Ui.TEAL)
+        content.text("מתי להתריע שיצאת", 15f, bold = true, color = Ui.SUB)
         content.space(8)
         val s = content.card()
         toggleRow(s, "הטלפון התחבר לרכב", "הסימן הכי חזק" + if (prefs.carName.isNotEmpty()) ". רכב: ${prefs.carName}" else "", prefs.sigBt) {
@@ -63,20 +63,20 @@ class SettingsActivity : AppCompatActivity() {
 
         content.section("כלים")
         val t = content.card()
-        t.row("📝", "מצב למידה", "הקלטת המסכים של פנגו לכוונון הזיהוי", smallButton("פתח", filled = false) {
+        t.row(icon(IconView.Kind.NOTE, Ui.MINT), "מצב למידה", "הקלטת המסכים של פנגו לכוונון הזיהוי", smallButton("פתח", filled = false) {
             startActivity(Intent(this, LearnActivity::class.java))
         })
         t.divider()
-        t.row("🧰", "הגדרה ראשונה", "בדיקת הרשאות והגדרות שיאומי", smallButton("פתח", filled = false) {
+        t.row(icon(IconView.Kind.SLIDERS, Ui.MINT), "הגדרה ראשונה", "בדיקת הרשאות והגדרות שיאומי", smallButton("פתח", filled = false) {
             startActivity(Intent(this, SetupActivity::class.java))
         })
         t.divider()
-        t.row("🔔", "התראת ניסיון", "כך תיראה ההתראה", smallButton("שלח", filled = false) {
+        t.row(icon(IconView.Kind.BELL, Ui.AMBER), "התראת ניסיון", "כך תיראה ההתראה", smallButton("שלח", filled = false) {
             Alerts.showAlert(this, "", 1, 1, test = true)
         })
         if (prefs.active) {
             t.divider()
-            t.row("🧪", "בדיקה: הדמיית יציאה", "מקפיץ את ההתראה האמיתית עכשיו", smallButton("הדמיה", filled = false) {
+            t.row(icon(IconView.Kind.GAUGE, Ui.RED), "בדיקה: הדמיית יציאה", "מקפיץ את ההתראה האמיתית עכשיו", smallButton("הדמיה", filled = false) {
                 prefs.startTime = minOf(prefs.startTime, System.currentTimeMillis() - 120_000)
                 prefs.alerting = false
                 ParkingManager.onSignal(this, "זו הדמיה מתוך ההגדרות.")
