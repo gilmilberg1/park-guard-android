@@ -128,10 +128,11 @@ internal fun CarSection(s: MainState, a: MainActions) {
             icon = Icons.Rounded.DirectionsCar,
             iconTint = Pg.Accent,
             title = s.carName ?: "לא נבחר רכב",
+            oneLine = true,
             subtitle = when {
                 s.carName == null -> "בינתיים אזהה מכשיר רכב לבד"
                 s.carConnected -> "מחובר עכשיו בבלוטות'"
-                else -> "בלוטות' של הרכב"
+                else -> "לחץ כדי לשנות שם או רכב"
             },
             onClick = a.pickCar
         ) {

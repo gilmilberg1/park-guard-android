@@ -56,7 +56,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun state() = SettingsState(
         sigBt = prefs.sigBt, sigDrive = prefs.sigDrive, sigDistance = prefs.sigDistance,
-        carName = prefs.carName.ifEmpty { null }, distance = prefs.distanceMeters,
+        carName = if (prefs.carAddress.isEmpty()) null else prefs.carLabel(), distance = prefs.distanceMeters,
         repeatMinutes = prefs.repeatMinutes, maxRepeats = prefs.maxRepeats,
         version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" },
         active = prefs.active,

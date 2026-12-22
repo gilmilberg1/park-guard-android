@@ -84,7 +84,7 @@ class SetupActivity : AppCompatActivity() {
     private fun carSub(): String = when {
         !Perms.bt(this) -> "צריך גישה למכשירים קרובים, ואז בוחרים את הרכב"
         prefs.carAddress.isEmpty() -> "בוחרים את הבלוטות' של הרכב מהרשימה"
-        else -> "נבחר: ${prefs.carName}"
+        else -> "נבחר: ${prefs.carLabel()}"
     }
 
     private fun openFullScreenSettings() {

@@ -148,6 +148,30 @@ class ScreenshotTest {
     @Test fun styleBrightA() = styleShot("bright", MapPalette, false)
     @Test fun styleBrightI() = styleShot("bright", MapPalette, true)
 
+    // A very long car name (as a raw Bluetooth name can be) must not break the layout.
+    private val longName = "Car Multimedia Audio System 2024 Pro"
+    @Test fun longNameDark() = mapShot("70_long_name_dark", DarkPalette, tall = true) {
+        MainScreen(mapIdle.copy(carName = longName, locReady = true), MainActions())
+    }
+    @Test fun longNameLight() {
+        val f = java.io.File("build/mapshots/bright_idle.png")
+        if (!f.exists()) return
+        val img = BitmapFactory.decodeFile(f.path).asImageBitmap()
+        RuntimeEnvironment.setQualifiers("+h1100dp")
+        compose.setContent {
+            ParkGuardTheme(MapPalette) {
+                CompositionLocalProvider(LocalMapImage provides img) {
+                    MainScreen(mapIdle.copy(carName = longName, locReady = true), MainActions())
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/71_long_name_light.png")
+    }
+    @Test fun tidiedName() = mapShot("72_tidied_name_dark", DarkPalette, tall = true) {
+        MainScreen(mapIdle.copy(carName = CarName.tidy("Car Multimedia0000000000"), locReady = true), MainActions())
+    }
+
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
         MainScreen(mapActive.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())

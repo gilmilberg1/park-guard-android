@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** How "screen reading, car, location" is shown on the idle screen. gil picked the ring. */
@@ -104,8 +105,11 @@ private fun Ring(list: List<ReadyItem>) {
                         Icon(it.icon, null, tint = c, modifier = Modifier.size(17.dp))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(it.label, style = MaterialTheme.typography.titleSmall, color = p.Ink, modifier = Modifier.weight(1f))
-                    Text(it.value, style = MaterialTheme.typography.bodyMedium, color = if (it.ok) p.Sub else p.Amber)
+                    // The label never wraps; a long value (a car's name) shortens with "..." instead.
+                    Text(it.label, style = MaterialTheme.typography.titleSmall, color = p.Ink, maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(8.dp))
+                    Text(it.value, style = MaterialTheme.typography.bodyMedium, color = if (it.ok) p.Sub else p.Amber,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                 }
             }
         }

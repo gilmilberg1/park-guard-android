@@ -64,6 +64,13 @@ class Prefs(context: Context) {
     var carName: String
         get() = sp.getString("carName", "") ?: ""
         set(v) = sp.edit().putString("carName", v).apply()
+    /** A short name the user gave the car; empty means use a tidied Bluetooth name. */
+    var carNick: String
+        get() = sp.getString("carNick", "") ?: ""
+        set(v) = sp.edit().putString("carNick", v).apply()
+
+    /** The car's name as the app shows it: the nickname, or the Bluetooth name tidied up. */
+    fun carLabel(): String = carNick.ifBlank { CarName.tidy(carName.ifEmpty { carAddress }) }
     var sigBt: Boolean
         get() = sp.getBoolean("sigBt", true)
         set(v) = sp.edit().putBoolean("sigBt", v).apply()

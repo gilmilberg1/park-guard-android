@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
             stopped = { ParkingManager.stopParking(this, "manual") },
             startManual = { ParkingManager.startParking(this, "manual") },
             settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-            pickCar = { CarPicker.show(this) { tick.intValue++ } },
+            pickCar = { CarPicker.menu(this) { tick.intValue++ } },
             setup = { startActivity(Intent(this, SetupActivity::class.java)) },
             testAlert = { TestAlert.schedule(this) },
             learn = { startActivity(Intent(this, LearnActivity::class.java)) },
@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
-            val car = if (p.carAddress.isEmpty()) null else p.carName.ifEmpty { p.carAddress }
+            val car = if (p.carAddress.isEmpty()) null else p.carLabel()
             val missing = SetupActivity.missingCount(c)
             val cal = java.util.Calendar.getInstance()
             val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
