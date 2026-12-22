@@ -1,0 +1,348 @@
+package app.parkguard.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.pow
+
+/*
+ * The light look: the map of where you parked is the screen, and everything else
+ * sits on a sheet that comes up from the bottom. The dark look stays in MainScreen.kt.
+ */
+
+private val MapLandLight = Color(0xFFF2EFE9)
+private val MapLandDark = Color(0xFF1B2226)
+private val MapPin = Color(0xFFE59A2F)
+
+/** How big the alert circle is drawn, whatever its size in meters. */
+private const val RING_DP = 92f
+
+private fun log2(v: Double) = ln(v) / ln(2.0)
+
+private fun DrawScope.drawPin(pin: Offset, label: String, measurer: TextMeasurer, ink: Color, bubble: Color) {
+    val r = 17.dp.toPx()
+    val head = pin - Offset(0f, 30.dp.toPx())
+    val tip = Path().apply {
+        moveTo(head.x - r * 0.72f, head.y + r * 0.62f); lineTo(pin.x, pin.y); lineTo(head.x + r * 0.72f, head.y + r * 0.62f); close()
+    }
+    drawCircle(Color(0x33000000), 5.dp.toPx(), pin + Offset(0f, 2.dp.toPx()))
+    drawPath(tip, MapPin)
+    drawCircle(MapPin, r, head)
+    drawCircle(bubble, r * 0.66f, head)
+    val pText = measurer.measure("P", TextStyle(fontFamily = Heebo, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = MapPin))
+    drawText(pText, topLeft = head - Offset(pText.size.width / 2f, pText.size.height / 2f))
+    val t = measurer.measure(label, TextStyle(fontFamily = Heebo, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ink))
+    val bw = t.size.width + 24.dp.toPx()
+    val bh = t.size.height + 12.dp.toPx()
+    val bt = Offset(head.x - bw / 2, head.y - r - bh - 8.dp.toPx())
+    drawRoundRect(Color(0x22000000), bt + Offset(0f, 2.dp.toPx()), Size(bw, bh), CornerRadius(bh / 2, bh / 2))
+    drawRoundRect(bubble, bt, Size(bw, bh), CornerRadius(bh / 2, bh / 2))
+    drawText(t, topLeft = bt + Offset(12.dp.toPx(), 6.dp.toPx()))
+}
+
+private fun DrawScope.drawYou(at: Offset, color: Color, rim: Color) {
+    drawCircle(color.copy(alpha = 0.2f), 14.dp.toPx(), at)
+    drawCircle(rim, 8.dp.toPx(), at)
+    drawCircle(color, 6.dp.toPx(), at)
+}
+
+/**
+ * A real street map around the parking spot (or around you when there is no parking).
+ * Only the few pictures the screen needs are loaded, and only while the screen is open.
+ */
+@Composable
+private fun MapView(modifier: Modifier, s: MainState) {
+    val p = Pg
+    val center = if (s.active) s.pin ?: s.here else s.here ?: s.pin
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val source = LocalTiles.current ?: remember(p.isDark) { NetTileSource(context.cacheDir, p.isDark) }
+    val land = if (p.isDark) MapLandDark else MapLandLight
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val tiles = remember(p.isDark) { mutableStateMapOf<String, ImageBitmap>() }
+    var failed by remember { mutableIntStateOf(0) }
+
+    Box(modifier.onSizeChanged { size = it }) {
+        if (center == null || size == IntSize.Zero) {
+            Canvas(Modifier.fillMaxSize()) { drawRect(land) }
+        } else {
+            // Pick the zoom so the alert circle is about RING_DP across its radius.
+            val metersPerDp = s.radiusM.coerceAtLeast(50) / RING_DP.toDouble()
+            val zf = log2(TileMath.EARTH * cos(Math.toRadians(center.lat)) / (256.0 * metersPerDp)).coerceIn(12.0, 18.4)
+            val z = floor(zf).toInt()
+            val tilePx = with(density) { (256.0 * 2.0.pow(zf - z)).dp.toPx() }.toDouble()
+            val w = size.width.toDouble()
+            val h = size.height.toDouble()
+            val ax = w / 2
+            val ay = h * (if (s.active) 0.52 else 0.45)
+            val ox = TileMath.x(center.lng, z) * tilePx - ax
+            val oy = TileMath.y(center.lat, z) * tilePx - ay
+            val x0 = floor(ox / tilePx).toInt()
+            val x1 = floor((ox + w) / tilePx).toInt()
+            val y0 = floor(oy / tilePx).toInt()
+            val y1 = floor((oy + h) / tilePx).toInt()
+            LaunchedEffect(z, x0, x1, y0, y1) {
+                failed = 0
+                for (tx in x0..x1) for (ty in y0..y1) {
+                    val k = "$z-$tx-$ty"
+                    if (tiles.containsKey(k)) continue
+                    source.cached(z, tx, ty)?.let { tiles[k] = it; continue }
+                    launch { source.load(z, tx, ty)?.let { tiles[k] = it } ?: run { failed++ } }
+                }
+            }
+            fun screen(g: GeoPoint) = Offset(
+                (TileMath.x(g.lng, z) * tilePx - ox).toFloat(),
+                (TileMath.y(g.lat, z) * tilePx - oy).toFloat()
+            )
+            val ringPx = (s.radiusM / (TileMath.metersPerTile(center.lat, z.toDouble()) / tilePx)).toFloat()
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(land)
+                val side = kotlin.math.ceil(tilePx).toInt() + 1
+                for (tx in x0..x1) for (ty in y0..y1) {
+                    val img = tiles["$z-$tx-$ty"] ?: continue
+                    drawImage(
+                        img, dstOffset = IntOffset((tx * tilePx - ox).toInt(), (ty * tilePx - oy).toInt()),
+                        dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium
+                    )
+                }
+                if (s.active && s.pin != null) {
+                    val pin = screen(s.pin)
+                    drawCircle(p.Highlight.copy(alpha = 0.10f), ringPx, pin)
+                    drawCircle(
+                        p.Highlight.copy(alpha = 0.75f), ringPx, pin,
+                        style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
+                    )
+                    s.here?.let { drawYou(screen(it), p.Highlight, p.Surface) }
+                    drawPin(pin, "חנית כאן · ${s.startTime}", measurer, p.Ink, p.Surface)
+                } else {
+                    drawRect(if (p.isDark) Color.Black.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.18f))
+                    s.here?.let { drawYou(screen(it), p.Highlight, p.Surface) }
+                }
+            }
+        }
+        val note = when {
+            center == null && s.active -> "אין מיקום לחניה הזאת"
+            center == null -> "המיקום שלך יופיע כאן"
+            tiles.isEmpty() && failed > 0 -> "המפה לא נטענה. אין חיבור לאינטרנט?"
+            else -> null
+        }
+        if (note != null) {
+            FloatBox(Modifier.align(Alignment.Center).offset(y = if (s.active) (-20).dp else 8.dp), RoundedCornerShape(18.dp)) {
+                Text(note, style = MaterialTheme.typography.titleSmall, color = p.Sub,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlertBanner(s: MainState) {
+    if (!s.alerting) return
+    Gap(6.dp)
+    Panel(bg = Pg.RedDim, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.NotificationsActive, null, tint = Pg.Red, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("נראה שיצאת מהחניה", style = MaterialTheme.typography.titleMedium, color = Pg.Red)
+                if (s.alertReason.isNotEmpty()) Text(s.alertReason, style = MaterialTheme.typography.bodyMedium, color = Pg.Ink)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatBox(modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(50), content: @Composable () -> Unit) {
+    Box(
+        modifier.shadow(6.dp, shape, ambientColor = Color(0x33000000), spotColor = Color(0x33000000)).clip(shape).background(Pg.Surface),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+private fun MapSignal(icon: ImageVector, text: String, on: Boolean) {
+    val p = Pg
+    FloatBox {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (on) p.Highlight else p.Muted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, color = p.Ink)
+        }
+    }
+}
+
+@Composable
+fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
+    val p = Pg
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Column(Modifier.fillMaxSize().background(p.Surface).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(if (s.active) 420.dp else 300.dp)) {
+            MapView(Modifier.fillMaxSize(), s)
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                FloatBox {
+                    Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Logo(30.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Park Guard", style = MaterialTheme.typography.titleSmall, color = p.Ink)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                FloatBox(Modifier.size(44.dp).clickable { a.settings() }, CircleShape) {
+                    Icon(Icons.Outlined.Settings, "הגדרות", tint = p.Ink, modifier = Modifier.size(22.dp))
+                }
+            }
+            if (s.active) {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MapSignal(Icons.Rounded.Bluetooth, s.btValue, s.btOn)
+                    MapSignal(Icons.Rounded.Speed, s.driveValue, s.driveOn)
+                    MapSignal(Icons.Rounded.Straighten, s.distValue, s.distOn)
+                }
+            }
+            Text(NetTileSource.ATTRIBUTION, style = MaterialTheme.typography.labelSmall, color = p.Sub,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 32.dp)
+                    .clip(RoundedCornerShape(6.dp)).background(p.Surface.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp))
+        }
+        Column(
+            Modifier.offset(y = (-28).dp).fillMaxWidth()
+                .shadow(14.dp, sheet, ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
+                .clip(sheet).background(p.Surface).navigationBarsPadding().padding(PagePadding).padding(bottom = 24.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(p.Line))
+            }
+            if (s.active) MapActive(s, a) else MapIdle(s, a, status)
+            CarSection(s, a)
+            History(s)
+            SetupBanner(s, a)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.MapActive(s: MainState, a: MainActions) {
+    val p = Pg
+    AlertBanner(s)
+    Gap(14.dp)
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Chip("חונה עכשיו")
+            Text(s.elapsed, fontFamily = Heebo, fontWeight = FontWeight.Light, fontSize = 72.sp, lineHeight = 78.sp, color = p.Timer)
+        }
+        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 14.dp)) {
+            Text(s.endTime?.let { "עד $it" } ?: "ללא שעת סיום", style = MaterialTheme.typography.titleLarge, color = p.Ink)
+            Text("פנגו תסיים לבד", style = MaterialTheme.typography.bodySmall, color = p.Sub)
+        }
+    }
+    Gap(6.dp)
+    Timeline(s.fraction)
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text("התחלה ${s.startTime}", style = MaterialTheme.typography.bodySmall, color = p.Sub, modifier = Modifier.weight(1f))
+        Text(if (s.fromPango) "זוהתה לבד מפנגו" else "סימנת ידנית", style = MaterialTheme.typography.bodySmall, color = p.Sub)
+    }
+    Gap(20.dp)
+    PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, height = 58.dp, onClick = a.openPango)
+    Gap(10.dp)
+    SecondaryButton("עצרתי את החניה", onClick = a.stopped)
+}
+
+@Composable
+private fun ColumnScope.MapIdle(s: MainState, a: MainActions, status: StatusStyle) {
+    val p = Pg
+    Gap(14.dp)
+    Text(s.greeting.ifEmpty { "שלום" }, style = MaterialTheme.typography.headlineLarge, color = p.Ink)
+    Text("אין חניה פעילה עכשיו", style = MaterialTheme.typography.bodyLarge, color = p.Sub)
+    Gap(16.dp)
+    Panel(bg = p.Surface2, padding = 18.dp) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("שעות חניה השבוע", style = MaterialTheme.typography.bodyMedium, color = p.Sub)
+                Text(s.weekTime, fontFamily = Heebo, fontWeight = FontWeight.Light, fontSize = 52.sp, lineHeight = 56.sp, color = p.Timer)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${s.weekCount} חניות", style = MaterialTheme.typography.titleSmall, color = p.Ink)
+                Text("${s.weekAlerts} תזכורות", style = MaterialTheme.typography.bodySmall, color = p.Sub)
+            }
+        }
+        Gap(12.dp)
+        WeekChart(s.weekBars, s.todayIndex, base = if (p.isDark) p.Line else Color(0xFFD9E1EA))
+    }
+    Gap(16.dp)
+    ReadyStatus(s, status)
+    Gap(18.dp)
+    SecondaryButton("התחלתי חניה (סימון ידני)", onClick = a.startManual)
+}
+

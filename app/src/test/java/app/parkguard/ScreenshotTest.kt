@@ -39,10 +39,16 @@ import app.parkguard.ui.MainState
 import app.parkguard.ui.ParkGuardTheme
 import app.parkguard.ui.PgPalette
 import app.parkguard.ui.DarkPalette
-import app.parkguard.ui.TicketPalette
-import app.parkguard.ui.BoldPalette
 import app.parkguard.ui.MapPalette
-import app.parkguard.ui.IdleStyle
+import app.parkguard.ui.GeoPoint
+import app.parkguard.ui.LocalTiles
+import app.parkguard.ui.NetTileSource
+import app.parkguard.ui.StatusStyle
+import app.parkguard.ui.TileSource
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import app.parkguard.ui.SettingsActions
 import app.parkguard.ui.SettingsScreen
 import app.parkguard.ui.SettingsState
@@ -94,27 +100,44 @@ class ScreenshotTest {
 
     private fun settingsState(mode: String) = SettingsState(true, true, true, "MyCar", 300, 2, 5, "1.4", true, themeMode = mode)
 
-    // The dark idle screen gil picked ("your week")
-    @Test fun idleWeek() = shot("13_idle_week") { MainScreen(idleState, MainActions()) }
+    // A sample spot (a public boulevard in Tel Aviv), and the phone a few tens of meters away.
+    private val spot = GeoPoint(32.06365, 34.77410)
+    private val near = GeoPoint(32.06392, 34.77375)
 
-    // Three out-of-the-box light ideas
-    @Test fun ticketActive() = shot("60_ticket_active", palette = TicketPalette) { MainScreen(active, MainActions()) }
-    @Test fun ticketIdle() = shot("61_ticket_idle", palette = TicketPalette) { MainScreen(idleState, MainActions()) }
-    @Test fun ticketSettings() = shot("62_ticket_settings", palette = TicketPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
-    @Test fun boldActive() = shot("70_bold_active", palette = BoldPalette) { MainScreen(active, MainActions()) }
-    @Test fun boldIdle() = shot("71_bold_idle", palette = BoldPalette) { MainScreen(idleState, MainActions()) }
-    @Test fun boldSettings() = shot("72_bold_settings", palette = BoldPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
-    @Test fun mapActive() = shot("80_map_active", palette = MapPalette) { MainScreen(active, MainActions()) }
-    @Test fun mapIdle() = shot("81_map_idle", palette = MapPalette) { MainScreen(idleState, MainActions()) }
-    @Test fun mapSettings() = shot("82_map_settings", palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
-    @Test fun darkSettingsTheme() = shot("50_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
-
-    @Test fun mainActive() = shot("01_main_active") { MainScreen(active, MainActions()) }
-    @Test fun mainActiveFull() = shot("01b_main_active_full", tall = true) { MainScreen(active, MainActions()) }
-    @Test fun mainAlerting() = shot("01c_main_alerting") {
-        MainScreen(active.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())
+    /** Real map pictures, fetched once per test straight from the map service (no key needed). */
+    private class TestTiles(private val dark: Boolean) : TileSource {
+        private val got = HashMap<String, ImageBitmap?>()
+        override fun cached(z: Int, x: Int, y: Int): ImageBitmap? = got.getOrPut("$z-$x-$y") {
+            NetTileSource.download(z, x, y, dark)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+        }
+        override suspend fun load(z: Int, x: Int, y: Int): ImageBitmap? = cached(z, x, y)
     }
-    @Test fun mainIdle() = shot("02_main_idle") { MainScreen(idleState, MainActions()) }
+
+    private fun mapShot(name: String, palette: PgPalette, content: @Composable () -> Unit) {
+        compose.setContent {
+            ParkGuardTheme(palette) { CompositionLocalProvider(LocalTiles provides TestTiles(palette.isDark)) { content() } }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    private val mapActive get() = active.copy(pin = spot, here = near)
+    private val mapIdle get() = idleState.copy(pin = spot, here = near, a11yOn = true, btReady = true, locReady = false)
+
+    @Test fun lightActive() = mapShot("90_light_active", MapPalette) { MainScreen(mapActive, MainActions()) }
+    @Test fun lightIdleBubbles() = mapShot("91_light_idle_bubbles", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
+    @Test fun lightIdleDashboard() = mapShot("92_light_idle_dashboard", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
+    @Test fun lightIdleRing() = mapShot("93_light_idle_ring", MapPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
+    @Test fun lightSettings() = shot("94_light_settings", palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+    @Test fun darkActive() = mapShot("95_dark_active", DarkPalette) { MainScreen(mapActive, MainActions()) }
+    @Test fun darkIdleBubbles() = mapShot("96_dark_idle_bubbles", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
+    @Test fun darkIdleDashboard() = mapShot("97_dark_idle_dashboard", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
+    @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
+    @Test fun darkSettingsTheme() = shot("99_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
+    @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
+    @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
+        MainScreen(mapActive.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())
+    }
 
     @Test fun lockAlert() = shot("04_lock_screen") {
         AlertScreen(AlertState("17:42", "17:26", "20:00", "הטלפון התחבר עכשיו לרכב.", 2, fixedPhase = 0.35f), AlertActions())

@@ -1,6 +1,11 @@
 package app.parkguard.ui
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -65,7 +70,7 @@ data class PgPalette(
     val numWeight: FontWeight = FontWeight.Light,
 )
 
-enum class Look { Classic, Ticket, Bold, Map }
+enum class Look { Classic, Map }
 
 val DarkPalette = PgPalette(
     name = "לילה", isDark = true,
@@ -74,66 +79,15 @@ val DarkPalette = PgPalette(
     Accent = Color(0xFF5EEAD4), AccentDim = Color(0xFF123C37), OnAccent = Color(0xFF0C1012),
     Highlight = Color(0xFF5EEAD4), HighlightDim = Color(0xFF123C37), Timer = Color(0xFF5EEAD4),
     Amber = Color(0xFFFFB84D), AmberDim = Color(0xFF33260F), Red = Color(0xFFFF5C5C), RedDim = Color(0xFF3D1418),
-    glow = true,
+    glow = true, look = Look.Map,
 )
 
-/** Light A: warm paper, deep teal, soft shadows. */
-val PaperPalette = PgPalette(
-    name = "נייר", isDark = false,
-    Bg = Color(0xFFF6F3EE), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFEFEAE2), Line = Color(0xFFE4DED4),
-    Ink = Color(0xFF1E2320), Sub = Color(0xFF6A6F69), Muted = Color(0xFF9A9C95),
-    Accent = Color(0xFF0F6E64), AccentDim = Color(0xFFDCEDE8), OnAccent = Color(0xFFFFFFFF),
-    Highlight = Color(0xFF0F6E64), HighlightDim = Color(0xFFDCEDE8), Timer = Color(0xFF1E2320),
-    Amber = Color(0xFFB0680A), AmberDim = Color(0xFFFAEEDB), Red = Color(0xFFC8372D), RedDim = Color(0xFFFBE4E0),
-    cardShadow = 3.dp,
-)
 
-/** Light B: cool and airy, clear blue, tonal cards without shadows. */
-val IcePalette = PgPalette(
-    name = "קרח", isDark = false,
-    Bg = Color(0xFFF2F5FA), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFE5ECF7), Line = Color(0xFFDCE3EE),
-    Ink = Color(0xFF131A2A), Sub = Color(0xFF5A6478), Muted = Color(0xFF8A93A5),
-    Accent = Color(0xFF2457D6), AccentDim = Color(0xFFDFE8FC), OnAccent = Color(0xFFFFFFFF),
-    Highlight = Color(0xFF2457D6), HighlightDim = Color(0xFFDFE8FC), Timer = Color(0xFF2457D6),
-    Amber = Color(0xFFB26A00), AmberDim = Color(0xFFFDF0DA), Red = Color(0xFFD23B3B), RedDim = Color(0xFFFCE5E5),
-)
 
-/** Light C: white, black type and buttons, a touch of gold, hairlines instead of cards. */
-val MonoPalette = PgPalette(
-    name = "שחור-זהב", isDark = false,
-    Bg = Color(0xFFFFFFFF), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFF4F3EF), Line = Color(0xFFE6E4DE),
-    Ink = Color(0xFF111111), Sub = Color(0xFF6B6B6B), Muted = Color(0xFF9E9E9E),
-    Accent = Color(0xFF111111), AccentDim = Color(0xFFF4F3EF), OnAccent = Color(0xFFFFFFFF),
-    Highlight = Color(0xFFA9814A), HighlightDim = Color(0xFFF5EEE2), Timer = Color(0xFF111111),
-    Amber = Color(0xFFA9814A), AmberDim = Color(0xFFF5EEE2), Red = Color(0xFFC0392B), RedDim = Color(0xFFFBE7E4),
-    cardBorder = true,
-)
 
-/** Light idea 1: a paper parking ticket. Serif headings, typewriter numbers, a rubber stamp. */
-val TicketPalette = PgPalette(
-    name = "כרטיס", isDark = false,
-    Bg = Color(0xFFE8E4DC), Surface = Color(0xFFFFFDF8), Surface2 = Color(0xFFF0ECE3), Line = Color(0xFFD6CFC2),
-    Ink = Color(0xFF14243B), Sub = Color(0xFF5B6372), Muted = Color(0xFF999890),
-    Accent = Color(0xFF1B3A5C), AccentDim = Color(0xFFE0E7EF), OnAccent = Color(0xFFFFFFFF),
-    Highlight = Color(0xFFBE7A1E), HighlightDim = Color(0xFFF7EAD2), Timer = Color(0xFF14243B),
-    Amber = Color(0xFFA15C07), AmberDim = Color(0xFFF7EAD2), Red = Color(0xFFC92A2A), RedDim = Color(0xFFFBE1E1),
-    cardShadow = 2.dp, look = Look.Ticket, radius = 10.dp, buttonRadius = 10.dp,
-    headFont = FrankRuhl, numFont = SpaceMono, numWeight = FontWeight.Bold,
-)
 
-/** Light idea 2: bold blocks. Thick ink outlines, hard shadows, loud colors, chunky type. */
-val BoldPalette = PgPalette(
-    name = "בלוקים", isDark = false,
-    Bg = Color(0xFFFFF4DC), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFFFE7B0), Line = Color(0xFF12233D),
-    Ink = Color(0xFF12233D), Sub = Color(0xFF45506A), Muted = Color(0xFF7A8296),
-    Accent = Color(0xFF1B3A5C), AccentDim = Color(0xFFD6EAF6), OnAccent = Color(0xFFFFFFFF),
-    Highlight = Color(0xFF1B3A5C), HighlightDim = Color(0xFFBFE0F3), Timer = Color(0xFF12233D),
-    Amber = Color(0xFFC25E00), AmberDim = Color(0xFFFFE0B8), Red = Color(0xFFD92D2D), RedDim = Color(0xFFFFD6D6),
-    look = Look.Bold, radius = 16.dp, outline = 2.5.dp, hardShadow = 5.dp, buttonRadius = 14.dp,
-    headFont = Rubik, bodyFont = Rubik, numFont = Rubik, numWeight = FontWeight.Black,
-)
 
-/** Light idea 3: the map. Where you parked is the screen; everything else sits on a sheet over it. */
+/** The light look: the map. Where you parked is the screen; everything else sits on a sheet over it. */
 val MapPalette = PgPalette(
     name = "מפה", isDark = false,
     Bg = Color(0xFFF2EFE8), Surface = Color(0xFFFFFFFF), Surface2 = Color(0xFFF0F3F6), Line = Color(0xFFE2E6EB),
@@ -162,9 +116,8 @@ private fun typography(p: PgPalette): Typography {
     val h = p.headFont
     val b = p.bodyFont
     val n = p.numFont
-    // Serif and chunky heads read better a step heavier.
-    val semi = if (h == Heebo) FontWeight.SemiBold else FontWeight.Bold
-    val bold = if (h == Rubik) FontWeight.Black else FontWeight.Bold
+    val semi = FontWeight.SemiBold
+    val bold = FontWeight.Bold
     return Typography(
         displayLarge = style(n, 104, p.numWeight, 104, -2.0),
         displayMedium = style(n, 56, p.numWeight, 60, -1.0),
@@ -173,7 +126,7 @@ private fun typography(p: PgPalette): Typography {
         headlineSmall = style(h, 22, bold, 28),
         titleLarge = style(h, 20, semi, 26),
         titleMedium = style(h, 17, semi, 24),
-        titleSmall = style(b, 15, if (b == Heebo) FontWeight.SemiBold else FontWeight.Medium, 20),
+        titleSmall = style(b, 15, FontWeight.SemiBold, 20),
         bodyLarge = style(b, 16, FontWeight.Normal, 24),
         bodyMedium = style(b, 14, FontWeight.Normal, 20),
         bodySmall = style(b, 12, FontWeight.Normal, 16),
@@ -207,7 +160,7 @@ private val PgShapes = Shapes(
 
 /** "system", "dark" or "light", as saved in the settings. */
 @Composable
-fun paletteFor(mode: String, light: PgPalette = PaperPalette): PgPalette = when (mode) {
+fun paletteFor(mode: String, light: PgPalette = MapPalette): PgPalette = when (mode) {
     "dark" -> DarkPalette
     "light" -> light
     else -> if (isSystemInDarkTheme()) DarkPalette else light
@@ -216,6 +169,20 @@ fun paletteFor(mode: String, light: PgPalette = PaperPalette): PgPalette = when 
 /** Always right to left, because the whole app is in Hebrew. */
 @Composable
 fun ParkGuardTheme(palette: PgPalette = DarkPalette, content: @Composable () -> Unit) {
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            @Suppress("DEPRECATION")
+            window.statusBarColor = palette.Bg.toArgb()
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = palette.Surface.toArgb()
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !palette.isDark
+                isAppearanceLightNavigationBars = !palette.isDark
+            }
+        }
+    }
     MaterialTheme(colorScheme = scheme(palette), typography = typography(palette), shapes = PgShapes) {
         CompositionLocalProvider(LocalPg provides palette, LocalLayoutDirection provides LayoutDirection.Rtl) {
             content()

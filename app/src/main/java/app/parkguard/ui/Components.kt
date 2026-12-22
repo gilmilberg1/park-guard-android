@@ -90,8 +90,8 @@ fun TopBar(title: String, onSettings: (() -> Unit)? = null, onBack: (() -> Unit)
         Text(title, style = MaterialTheme.typography.titleLarge, color = Pg.Ink, modifier = Modifier.weight(1f))
         if (onSettings != null) {
             val p = Pg
-            if (p.outline > 0.dp || p.look == Look.Ticket) {
-                val shape = RoundedCornerShape(if (p.look == Look.Ticket) 10.dp else 14.dp)
+            if (p.outline > 0.dp) {
+                val shape = RoundedCornerShape(14.dp)
                 Box(
                     Modifier.size(44.dp).hardShadow(p, shape).clip(shape).background(p.Surface)
                         .inkOutline(p, shape).then(if (p.outline > 0.dp) Modifier else Modifier.border(1.dp, p.Line, shape))

@@ -190,10 +190,10 @@ fun SettingsScreen(s: SettingsState, a: SettingsActions) {
 @Composable
 fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     val p = Pg
-    val outer = RoundedCornerShape(if (p.look == Look.Ticket) 10.dp else 16.dp)
-    val inner = RoundedCornerShape(if (p.look == Look.Ticket) 7.dp else 12.dp)
+    val outer = RoundedCornerShape(16.dp)
+    val inner = RoundedCornerShape(12.dp)
     // Bold and ticket mark the choice with a solid fill; the others with a raised white chip.
-    val solid = p.outline > 0.dp || p.look == Look.Ticket
+    val solid = p.outline > 0.dp
     Row(
         Modifier.fillMaxWidth().hardShadow(p, outer).clip(outer).background(if (p.outline > 0.dp) p.Surface else p.Surface2)
             .inkOutline(p, outer).padding(4.dp),

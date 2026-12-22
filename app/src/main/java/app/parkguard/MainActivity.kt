@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import app.parkguard.ui.GeoPoint
 import app.parkguard.ui.HistoryItem
 import app.parkguard.ui.MainActions
 import app.parkguard.ui.MainScreen
@@ -26,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = mutableIntStateOf(0)
     private val distanceText = mutableStateOf<String?>(null)
+    private val here = mutableStateOf<GeoPoint?>(null)
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != "lastPangoSeen" && key != "captures") handler.post { tick.intValue++ }
@@ -55,7 +57,7 @@ class MainActivity : AppCompatActivity() {
         )
         setContent {
             tick.intValue // re-read state on every tick or change
-            ParkGuardTheme(paletteFor(prefs.themeMode)) { MainScreen(buildState(this, distanceText.value), actions) }
+            ParkGuardTheme(paletteFor(prefs.themeMode)) { MainScreen(buildState(this, distanceText.value, here.value), actions) }
         }
         if (!prefs.setupSeen) {
             prefs.setupSeen = true
@@ -75,12 +77,15 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /** Reads the phone's last known place (no GPS of its own, so no extra battery) for the map and the distance. */
     @SuppressLint("MissingPermission")
     private fun updateDistance() {
-        if (!prefs.active || !prefs.hasLocation || !Perms.fineLocation(this)) { distanceText.value = null; return }
+        if (!Perms.fineLocation(this)) { distanceText.value = null; return }
         try {
             LocationServices.getFusedLocationProviderClient(this).lastLocation.addOnSuccessListener { loc ->
-                if (loc == null || !prefs.hasLocation) return@addOnSuccessListener
+                if (loc == null) return@addOnSuccessListener
+                here.value = GeoPoint(loc.latitude, loc.longitude)
+                if (!prefs.active || !prefs.hasLocation) { distanceText.value = null; return@addOnSuccessListener }
                 val r = FloatArray(1)
                 Location.distanceBetween(prefs.lat, prefs.lng, loc.latitude, loc.longitude, r)
                 distanceText.value = "${r[0].toInt()} מ'"
@@ -89,7 +94,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        fun buildState(c: Context, distance: String?): MainState {
+        fun buildState(c: Context, distance: String?, here: GeoPoint? = null): MainState {
             val p = Prefs(c)
             val now = System.currentTimeMillis()
             val history = p.history().let { h ->
@@ -147,6 +152,9 @@ class MainActivity : AppCompatActivity() {
                 weekTime = "%d:%02d".format(totalMin / 60, totalMin % 60),
                 weekBars = perDay.map { it / maxDay },
                 todayIndex = today,
+                pin = if (p.hasLocation) GeoPoint(p.lat, p.lng) else null,
+                here = here,
+                radiusM = p.distanceMeters,
             )
             if (!p.active) return extra
             val min = ((now - p.startTime) / 60_000).coerceAtLeast(0)
