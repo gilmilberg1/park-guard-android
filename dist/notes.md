@@ -1,8 +1,9 @@
-Park Guard 1.1: detects parking from Pango's real screens.
+Park Guard 1.2: night design.
 
-- Recognizes Pango's active parking ("החניה הופעלה", "החניה תסתיים ב...") and its start screen.
-- Ignores commas and line breaks in Pango's texts.
-- Reads the time Pango will end the parking by itself and clears the parking then, without an alert.
-- Waits a moment before treating the start screen as "parking stopped", so a screen that flashes while loading doesn't count.
+- Dark look with a large timer for how long the parking has run, and a timeline to the time Pango will end it by itself.
+- Round status for the car's Bluetooth, driving and distance, with drawn icons in place of emoji.
+- The alert notification has large colored buttons: open Pango, I stopped, still parked.
+- On the lock screen, the alert opens a full screen like an alarm clock.
+- Parking detection is the same as 1.1.
 
-Installs over 1.0 (same signing key).
+Installs over the previous version (same signing key).
