@@ -1,9 +1,9 @@
-Park Guard 1.2: night design.
+Park Guard 1.3: the night design, rebuilt.
 
-- Dark look with a large timer for how long the parking has run, and a timeline to the time Pango will end it by itself.
-- Round status for the car's Bluetooth, driving and distance, with drawn icons in place of emoji.
-- The alert notification has large colored buttons: open Pango, I stopped, still parked.
-- On the lock screen, the alert opens a full screen like an alarm clock.
+- All screens rebuilt with Jetpack Compose and Material 3, with the Heebo font and Google's Material icons.
+- A round settings button with a gear icon.
+- Test leaving-parking alert at the top of Settings: the real alert after 10 seconds, including the full lock-screen alert. It changes nothing in the parking.
+- A setup step for the lock-screen alert permission on Android 14.
 - Parking detection is the same as 1.1.
 
 Installs over the previous version (same signing key).
