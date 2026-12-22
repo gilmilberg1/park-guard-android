@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -385,7 +387,7 @@ private fun StripeBar(fraction: Float) {
 @Composable
 private fun SignalBlock(icon: ImageVector, label: String, value: String, on: Boolean, color: Color, modifier: Modifier) {
     val p = Pg
-    Block(if (on) color else p.Surface, modifier, padding = 12.dp) {
+    Block(if (on) color else p.Surface, modifier.fillMaxHeight(), padding = 12.dp) {
         Icon(icon, null, tint = p.Ink, modifier = Modifier.size(28.dp))
         Gap(8.dp)
         Text(label, fontFamily = Rubik, fontWeight = FontWeight.Black, fontSize = 15.sp, color = p.Ink)
@@ -425,7 +427,7 @@ private fun ColumnScope.BoldActive(s: MainState, a: MainActions) {
         StripeBar(s.fraction)
     }
     Gap(18.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SignalBlock(Icons.Rounded.Bluetooth, "רכב", s.btValue, s.btOn, BoldIce, Modifier.weight(1f))
         SignalBlock(Icons.Rounded.Speed, "נסיעה", s.driveValue, s.driveOn, BoldPeach, Modifier.weight(1f))
         SignalBlock(Icons.Rounded.Straighten, "מרחק", s.distValue, s.distOn, BoldMint, Modifier.weight(1f))
@@ -499,7 +501,7 @@ private fun ColumnScope.BoldIdle(s: MainState, a: MainActions) {
         BoldBars(s.weekBars, s.todayIndex)
     }
     Gap(18.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SignalBlock(Icons.Rounded.Visibility, "קריאת מסך", if (s.a11yOn) "פעילה" else "כבויה", s.a11yOn, BoldIce, Modifier.weight(1f))
         SignalBlock(Icons.Rounded.Bluetooth, "רכב", if (s.btReady) "מוכן" else "לא נבחר", s.btReady, BoldPeach, Modifier.weight(1f))
         SignalBlock(Icons.Rounded.LocationOn, "מיקום", if (s.locReady) "מוכן" else "חסר", s.locReady, BoldMint, Modifier.weight(1f))
