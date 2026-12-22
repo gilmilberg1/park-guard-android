@@ -10,6 +10,8 @@ const q = new URLSearchParams(location.search);
 const style = q.get("style");
 maplibregl.setRTLTextPlugin("https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js", false);
 fetch("https://tiles.openfreemap.org/styles/" + style).then(r => r.json()).then(s => {
+  // A calmer map: no shop, bus-stop or other place icons, only streets, parks and water.
+  s.layers = s.layers.filter(l => !/poi|transit|aerodrome|housenumber/.test(l.id));
   // Hebrew names first, like the app will show them.
   for (const l of s.layers) {
     if (l.layout && l.layout["text-field"]) l.layout["text-field"] = ["coalesce", ["get", "name:he"], ["get", "name"]];
