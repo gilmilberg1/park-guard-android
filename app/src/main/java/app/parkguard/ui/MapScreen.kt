@@ -50,6 +50,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -88,6 +91,32 @@ private val MapPin = Color(0xFFE59A2F)
 private const val RING_DP = 92f
 
 private fun log2(v: Double) = ln(v) / ln(2.0)
+
+/**
+ * Light: the map a little calmer than stock. Dark: the same map turned to night
+ * (colors inverted, then turned back round so water stays blue, then dimmed).
+ */
+private fun mapTint(dark: Boolean): ColorFilter {
+    if (!dark) return ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.75f) })
+    val invert = ColorMatrix(floatArrayOf(
+        -1f, 0f, 0f, 0f, 255f,
+        0f, -1f, 0f, 0f, 255f,
+        0f, 0f, -1f, 0f, 255f,
+        0f, 0f, 0f, 1f, 0f,
+    ))
+    val hue180 = ColorMatrix(floatArrayOf(
+        -0.574f, 1.43f, 0.144f, 0f, 0f,
+        0.426f, 0.43f, 0.144f, 0f, 0f,
+        0.426f, 1.43f, -0.856f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    ))
+    val dim = ColorMatrix().apply { setToScale(0.78f, 0.84f, 0.9f, 1f) }
+    hue180.timesAssign(invert)
+    val sat = ColorMatrix().apply { setToSaturation(0.55f) }
+    sat.timesAssign(hue180)
+    dim.timesAssign(sat)
+    return ColorFilter.colorMatrix(dim)
+}
 
 private fun DrawScope.drawPin(pin: Offset, label: String, measurer: TextMeasurer, ink: Color, bubble: Color) {
     val r = 17.dp.toPx()
@@ -127,10 +156,11 @@ private fun MapView(modifier: Modifier, s: MainState) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val context = LocalContext.current
-    val source = LocalTiles.current ?: remember(p.isDark) { NetTileSource(context.cacheDir, p.isDark) }
+    val source = LocalTiles.current ?: remember { NetTileSource(context.cacheDir) }
     val land = if (p.isDark) MapLandDark else MapLandLight
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val tiles = remember(p.isDark) { mutableStateMapOf<String, ImageBitmap>() }
+    val tiles = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val tint = remember(p.isDark) { mapTint(p.isDark) }
     var failed by remember { mutableIntStateOf(0) }
 
     Box(modifier.onSizeChanged { size = it }) {
@@ -177,7 +207,7 @@ private fun MapView(modifier: Modifier, s: MainState) {
                     val img = tiles["$z-$tx-$ty"] ?: continue
                     drawImage(
                         img, dstOffset = IntOffset((tx * tilePx - ox).toInt(), (ty * tilePx - oy).toInt()),
-                        dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium
+                        dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium, colorFilter = tint
                     )
                 }
                 if (s.active && s.pin != null) {
@@ -276,7 +306,7 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
                     MapSignal(Icons.Rounded.Straighten, s.distValue, s.distOn)
                 }
             }
-            Text(NetTileSource.ATTRIBUTION, style = MaterialTheme.typography.labelSmall, color = p.Sub,
+            Text(NetTileSource.ATTRIBUTION, style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr), color = p.Sub,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 32.dp)
                     .clip(RoundedCornerShape(6.dp)).background(p.Surface.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp))
         }

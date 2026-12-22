@@ -41,45 +41,42 @@ interface TileSource {
 }
 
 /**
- * Free map pictures from CARTO (drawn from OpenStreetMap data). No key or account.
+ * Free map pictures from OpenStreetMap. No key or account. The dark look tints the same
+ * pictures on the phone, so there is one download for both looks.
  * Each picture is kept on the phone for 30 days, so a street you park on often loads
  * without the network and without using battery on downloads.
  */
-class NetTileSource(cacheDir: File, private val dark: Boolean = false) : TileSource {
+class NetTileSource(cacheDir: File) : TileSource {
     private val dir = File(cacheDir, "tiles").apply { mkdirs() }
 
-    override fun cached(z: Int, x: Int, y: Int): ImageBitmap? = mem.get(key(z, x, y, dark))
+    override fun cached(z: Int, x: Int, y: Int): ImageBitmap? = mem.get(key(z, x, y))
 
     override suspend fun load(z: Int, x: Int, y: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        val k = key(z, x, y, dark)
+        val k = key(z, x, y)
         mem.get(k)?.let { return@withContext it }
         val f = File(dir, "$k.png")
         val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < MAX_AGE
         val bytes = (if (fresh) f.readBytes() else null)
-            ?: download(z, x, y, dark)?.also { runCatching { f.writeBytes(it) } }
+            ?: download(z, x, y)?.also { runCatching { f.writeBytes(it) } }
             ?: if (f.exists()) f.readBytes() else null // old copy beats nothing when offline
         bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()?.also { mem.put(k, it) }
     }
 
     companion object {
-        const val ATTRIBUTION = "© OpenStreetMap · © CARTO"
+        const val ATTRIBUTION = "© OpenStreetMap"
         private const val MAX_AGE = 30L * 24 * 3600 * 1000
         private val mem = LruCache<String, ImageBitmap>(40)
 
-        private fun key(z: Int, x: Int, y: Int, dark: Boolean) = (if (dark) "d" else "v") + "-$z-$x-$y"
+        private fun key(z: Int, x: Int, y: Int) = "osm-$z-$x-$y"
 
-        /** Voyager for the light look, Dark Matter for the dark one. */
-        fun url(z: Int, x: Int, y: Int, dark: Boolean): String {
-            val sub = "abcd"[Math.floorMod(x + y, 4)]
-            val style = if (dark) "dark_all" else "voyager"
-            return "https://$sub.basemaps.cartocdn.com/rastertiles/$style/$z/$x/$y@2x.png"
-        }
+        fun url(z: Int, x: Int, y: Int) = "https://tile.openstreetmap.org/$z/$x/$y.png"
 
-        fun download(z: Int, x: Int, y: Int, dark: Boolean): ByteArray? = try {
-            val c = URL(url(z, x, y, dark)).openConnection() as HttpURLConnection
+        fun download(z: Int, x: Int, y: Int): ByteArray? = try {
+            val c = URL(url(z, x, y)).openConnection() as HttpURLConnection
             c.connectTimeout = 8000
             c.readTimeout = 8000
-            c.setRequestProperty("User-Agent", "ParkGuard-Android")
+            // OpenStreetMap asks every app to name itself.
+            c.setRequestProperty("User-Agent", "ParkGuard-Android/1.4")
             try {
                 if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
             } finally {

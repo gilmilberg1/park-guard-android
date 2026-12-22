@@ -105,17 +105,17 @@ class ScreenshotTest {
     private val near = GeoPoint(32.06392, 34.77375)
 
     /** Real map pictures, fetched once per test straight from the map service (no key needed). */
-    private class TestTiles(private val dark: Boolean) : TileSource {
-        private val got = HashMap<String, ImageBitmap?>()
+    private class TestTiles : TileSource {
+        companion object { val got = HashMap<String, ImageBitmap?>() }
         override fun cached(z: Int, x: Int, y: Int): ImageBitmap? = got.getOrPut("$z-$x-$y") {
-            NetTileSource.download(z, x, y, dark)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+            NetTileSource.download(z, x, y)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
         }
         override suspend fun load(z: Int, x: Int, y: Int): ImageBitmap? = cached(z, x, y)
     }
 
     private fun mapShot(name: String, palette: PgPalette, content: @Composable () -> Unit) {
         compose.setContent {
-            ParkGuardTheme(palette) { CompositionLocalProvider(LocalTiles provides TestTiles(palette.isDark)) { content() } }
+            ParkGuardTheme(palette) { CompositionLocalProvider(LocalTiles provides TestTiles()) { content() } }
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
