@@ -1,109 +1,85 @@
 package app.parkguard
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import android.widget.LinearLayout
+import android.os.SystemClock
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.materialswitch.MaterialSwitch
+import androidx.compose.runtime.mutableIntStateOf
+import app.parkguard.ui.ParkGuardTheme
+import app.parkguard.ui.SettingsActions
+import app.parkguard.ui.SettingsScreen
+import app.parkguard.ui.SettingsState
 
 class SettingsActivity : AppCompatActivity() {
-    private lateinit var content: LinearLayout
     private lateinit var prefs: Prefs
+    private val tick = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        content = buildPage("הגדרות", null, null)
+        val a = SettingsActions(
+            setBt = { prefs.sigBt = it; tick.intValue++ },
+            setDrive = { prefs.sigDrive = it; Signals.refresh(this); tick.intValue++ },
+            setDistance = { prefs.sigDistance = it; Signals.refresh(this); tick.intValue++ },
+            chooseDistance = { choose("מרחק להתראה", listOf(200, 300, 500, 1000), " מטר") { prefs.distanceMeters = it; Signals.refresh(this) } },
+            chooseRepeat = { choose("לחזור על ההתראה כל", listOf(1, 2, 3, 5, 10), " דקות") { prefs.repeatMinutes = it } },
+            chooseMax = { choose("מספר התראות מקסימלי", listOf(3, 5, 10, 20), "") { prefs.maxRepeats = it } },
+            sound = {
+                try {
+                    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                } catch (e: Exception) { }
+            },
+            learn = { startActivity(Intent(this, LearnActivity::class.java)) },
+            setup = { startActivity(Intent(this, SetupActivity::class.java)) },
+            testLeave = { scheduleTestAlert() },
+            back = { finish() },
+        )
+        setContent {
+            tick.intValue
+            ParkGuardTheme { SettingsScreen(state(), a) }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        render()
+        tick.intValue++
     }
 
-    private fun render() {
-        content.removeAllViews()
-        content.text("מתי להתריע שיצאת", 15f, bold = true, color = Ui.SUB)
-        content.space(8)
-        val s = content.card()
-        toggleRow(s, "הטלפון התחבר לרכב", "הסימן הכי חזק" + if (prefs.carName.isNotEmpty()) ". רכב: ${prefs.carName}" else "", prefs.sigBt) {
-            prefs.sigBt = it
-        }
-        s.divider()
-        toggleRow(s, "זוהתה נסיעה", "חיישן התנועה של גוגל", prefs.sigDrive) {
-            prefs.sigDrive = it; Signals.refresh(this)
-        }
-        s.divider()
-        toggleRow(s, "התרחקת מהחניה", "יותר מ-${prefs.distanceMeters} מטר מהמקום שבו התחלת", prefs.sigDistance) {
-            prefs.sigDistance = it; Signals.refresh(this)
-        }
-        s.divider()
-        s.row(null, "מרחק להתראה", null, smallButton("${prefs.distanceMeters} מטר", filled = false) {
-            choose("מרחק להתראה", listOf(200, 300, 500, 1000), " מטר") { prefs.distanceMeters = it; Signals.refresh(this); render() }
-        })
+    private fun state() = SettingsState(
+        sigBt = prefs.sigBt, sigDrive = prefs.sigDrive, sigDistance = prefs.sigDistance,
+        carName = prefs.carName.ifEmpty { null }, distance = prefs.distanceMeters,
+        repeatMinutes = prefs.repeatMinutes, maxRepeats = prefs.maxRepeats,
+        version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" },
+        active = prefs.active,
+    )
 
-        content.section("ההתראה")
-        val a = content.card()
-        a.row(null, "לחזור על ההתראה כל", null, smallButton("${prefs.repeatMinutes} דקות", filled = false) {
-            choose("לחזור על ההתראה כל", listOf(1, 2, 3, 5, 10), " דקות") { prefs.repeatMinutes = it; render() }
-        })
-        a.divider()
-        a.row(null, "מספר התראות מקסימלי", null, smallButton("${prefs.maxRepeats}", filled = false) {
-            choose("מספר התראות מקסימלי", listOf(3, 5, 10, 20), "") { prefs.maxRepeats = it; render() }
-        })
-        a.divider()
-        a.row(null, "צליל ורטט", "שינוי צליל: בהגדרות ההתראות של האפליקציה", smallButton("פתח", filled = false) {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
-            } catch (e: Exception) { }
-        })
-
-        content.section("כלים")
-        val t = content.card()
-        t.row(icon(IconView.Kind.NOTE, Ui.MINT), "מצב למידה", "הקלטת המסכים של פנגו לכוונון הזיהוי", smallButton("פתח", filled = false) {
-            startActivity(Intent(this, LearnActivity::class.java))
-        })
-        t.divider()
-        t.row(icon(IconView.Kind.SLIDERS, Ui.MINT), "הגדרה ראשונה", "בדיקת הרשאות והגדרות שיאומי", smallButton("פתח", filled = false) {
-            startActivity(Intent(this, SetupActivity::class.java))
-        })
-        t.divider()
-        t.row(icon(IconView.Kind.BELL, Ui.AMBER), "התראת ניסיון", "כך תיראה ההתראה", smallButton("שלח", filled = false) {
-            Alerts.showAlert(this, "", 1, 1, test = true)
-        })
-        if (prefs.active) {
-            t.divider()
-            t.row(icon(IconView.Kind.GAUGE, Ui.RED), "בדיקה: הדמיית יציאה", "מקפיץ את ההתראה האמיתית עכשיו", smallButton("הדמיה", filled = false) {
-                prefs.startTime = minOf(prefs.startTime, System.currentTimeMillis() - 120_000)
-                prefs.alerting = false
-                ParkingManager.onSignal(this, "זו הדמיה מתוך ההגדרות.")
-                Toast.makeText(this, "נשלחה התראה", Toast.LENGTH_SHORT).show()
-            })
+    /** Fires the real leaving-parking alert in 10 seconds, so it can be seen on the lock screen too. */
+    private fun scheduleTestAlert() {
+        if (!Perms.notifications(this)) {
+            Toast.makeText(this, "צריך קודם לאשר התראות בהגדרה הראשונה", Toast.LENGTH_LONG).show()
+            return
         }
-
-        content.space(14)
-        content.text("גרסה ${versionName()} · לא עוצר חניה לבד, רק מזכיר ופותח את פנגו", 13f, color = Ui.MUTED, center = true)
-    }
-
-    private fun toggleRow(parent: LinearLayout, title: String, sub: String, value: Boolean, onChange: (Boolean) -> Unit) {
-        val sw = MaterialSwitch(this).apply {
-            isChecked = value
-            setOnCheckedChangeListener { _, v -> onChange(v) }
-        }
-        parent.row(null, title, sub, sw)
+        val am = getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(this, 50, Intent(this, TestAlertReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val at = SystemClock.elapsedRealtime() + 10_000L
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+        else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+        Toast.makeText(this, "ההתראה תקפוץ בעוד 10 שניות. אפשר לנעול את המסך.", Toast.LENGTH_LONG).show()
     }
 
     private fun choose(title: String, options: List<Int>, suffix: String, onPick: (Int) -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(options.map { "$it$suffix" }.toTypedArray()) { _, i -> onPick(options[i]) }
+            .setItems(options.map { "$it$suffix" }.toTypedArray()) { _, i -> onPick(options[i]); tick.intValue++ }
             .show()
     }
-
-    private fun versionName(): String = try {
-        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
-    } catch (e: Exception) { "" }
 }

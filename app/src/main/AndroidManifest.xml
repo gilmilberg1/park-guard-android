@@ -102,5 +102,6 @@
         <receiver android:name=".ActionReceiver" android:exported="false" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".EndReceiver" android:exported="false" />
+        <receiver android:name=".TestAlertReceiver" android:exported="false" />
     </application>
 </manifest>

@@ -65,12 +65,21 @@ class ActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             STOPPED -> ParkingManager.stopParking(context, "manual")
             STILL_PARKED -> ParkingManager.stillParked(context)
+            TEST_DISMISS -> Alerts.cancelAlert(context)
         }
     }
 
     companion object {
         const val STOPPED = "app.parkguard.STOPPED"
         const val STILL_PARKED = "app.parkguard.STILL_PARKED"
+        const val TEST_DISMISS = "app.parkguard.TEST_DISMISS"
+    }
+}
+
+/** The "test leaving-parking alert" button in settings: the real alert, marked as a test. */
+class TestAlertReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Alerts.showAlert(context, "", 1, 1, test = true)
     }
 }
 

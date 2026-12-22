@@ -96,19 +96,23 @@ object Alerts {
         try { NotificationManagerCompat.from(c).notify(ID_ONGOING, n) } catch (e: SecurityException) { }
     }
 
-    private fun alertViews(c: Context, layout: Int, title: String, text: String): RemoteViews =
+    private fun alertViews(c: Context, layout: Int, title: String, text: String, test: Boolean): RemoteViews =
         RemoteViews(c.packageName, layout).apply {
             setTextViewText(R.id.title, title)
             setTextViewText(R.id.text, text)
             setOnClickPendingIntent(R.id.btn_open, openPangoIntent(c))
             if (layout != R.layout.notif_alert_small) {
-                setOnClickPendingIntent(R.id.btn_stopped, action(c, ActionReceiver.STOPPED, 22))
-                setOnClickPendingIntent(R.id.btn_parked, action(c, ActionReceiver.STILL_PARKED, 23))
+                // A test alert must never change a real parking.
+                setOnClickPendingIntent(R.id.btn_stopped,
+                    if (test) action(c, ActionReceiver.TEST_DISMISS, 24) else action(c, ActionReceiver.STOPPED, 22))
+                setOnClickPendingIntent(R.id.btn_parked,
+                    if (test) action(c, ActionReceiver.TEST_DISMISS, 24) else action(c, ActionReceiver.STILL_PARKED, 23))
             }
         }
 
-    private fun fullScreenIntent(c: Context): PendingIntent = PendingIntent.getActivity(
-        c, 12, Intent(c, AlertActivity::class.java)
+    private fun fullScreenIntent(c: Context, test: Boolean): PendingIntent = PendingIntent.getActivity(
+        c, if (test) 13 else 12, Intent(c, AlertActivity::class.java)
+            .putExtra(AlertActivity.EXTRA_TEST, test)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
@@ -118,8 +122,12 @@ object Alerts {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
-        val title = if (count > 1) "פנגו עדיין פעילה · תזכורת $count מתוך $max" else "נראה שיצאת מהחניה"
-        val text = if (test) "זו התראת ניסיון. כך תיראה ההתראה כשתצא מהחניה."
+        val title = when {
+            test -> "בדיקה: נראה שיצאת מהחניה"
+            count > 1 -> "פנגו עדיין פעילה · תזכורת $count מתוך $max"
+            else -> "נראה שיצאת מהחניה"
+        }
+        val text = if (test) "כך תיראה ההתראה כשתצא מהחניה. שום דבר לא משתנה בחניה."
         else "פנגו פעילה מ-${time(p.startTime)}. $reason"
         val b = NotificationCompat.Builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_shield)
@@ -127,9 +135,9 @@ object Alerts {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(alertViews(c, R.layout.notif_alert_small, title, text))
-            .setCustomHeadsUpContentView(alertViews(c, R.layout.notif_alert_headsup, title, text))
-            .setCustomBigContentView(alertViews(c, R.layout.notif_alert_big, title, text))
+            .setCustomContentView(alertViews(c, R.layout.notif_alert_small, title, text, test))
+            .setCustomHeadsUpContentView(alertViews(c, R.layout.notif_alert_headsup, title, text, test))
+            .setCustomBigContentView(alertViews(c, R.layout.notif_alert_big, title, text, test))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -139,7 +147,7 @@ object Alerts {
             .setAutoCancel(true)
             .setContentIntent(mainIntent(c))
         // On the lock screen, show the full alert screen, like an alarm clock.
-        if (!test || p.active) b.setFullScreenIntent(fullScreenIntent(c), true)
+        b.setFullScreenIntent(fullScreenIntent(c, test), true)
         try { NotificationManagerCompat.from(c).notify(ID_ALERT, b.build()) } catch (e: SecurityException) { }
     }
 
