@@ -1,0 +1,111 @@
+package app.parkguard
+
+import android.accessibilityservice.AccessibilityService
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
+
+/**
+ * Reads only Pango's window (limited in accessibility_config.xml) and decides
+ * whether parking is running. Also keeps a Bluetooth listener alive, because
+ * Xiaomi phones sometimes block the app's normal background receivers.
+ */
+class PangoAccessibilityService : AccessibilityService() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastSignature = 0
+    private var pending = false
+
+    private val btReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = BtReceiver.handle(context, intent)
+    }
+
+    private val scan = Runnable {
+        pending = false
+        scanNow()
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        val f = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }
+        try {
+            ContextCompat.registerReceiver(this, btReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+        } catch (e: Exception) { }
+        if (Prefs(this).active) Signals.register(this)
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(btReceiver) } catch (e: Exception) { }
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.packageName?.toString() != ParkingManager.PANGO) return
+        if (!pending) {
+            pending = true
+            handler.postDelayed(scan, 700)
+        }
+    }
+
+    override fun onInterrupt() {}
+
+    private fun scanNow() {
+        val root = try { rootInActiveWindow } catch (e: Exception) { null } ?: return
+        if (root.packageName?.toString() != ParkingManager.PANGO) return
+        val texts = ArrayList<String>()
+        collect(root, texts, 0)
+        if (texts.isEmpty()) return
+        val p = Prefs(this)
+        p.lastPangoSeen = System.currentTimeMillis()
+        val (result, _) = Matcher.classify(texts, p.activeWords, p.stopWords)
+
+        val signature = texts.joinToString("|").hashCode()
+        if (p.learnMode && signature != lastSignature) {
+            val r = when (result) {
+                Matcher.Result.ACTIVE -> "active"
+                Matcher.Result.STOPPED -> "stopped"
+                Matcher.Result.NONE -> "none"
+            }
+            p.addCapture(System.currentTimeMillis(), r, texts.take(80))
+        }
+        lastSignature = signature
+
+        when (result) {
+            Matcher.Result.ACTIVE -> if (!p.active) ParkingManager.startParking(this, "pango")
+            Matcher.Result.STOPPED -> if (p.active) ParkingManager.stopParking(this, "pango")
+            Matcher.Result.NONE -> {}
+        }
+    }
+
+    private fun collect(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int) {
+        if (node == null || depth > 40 || out.size > 300) return
+        node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length < 300 }?.let { if (it !in out) out.add(it) }
+        node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length < 300 }?.let { if (it !in out) out.add(it) }
+        for (i in 0 until node.childCount) {
+            val child = try { node.getChild(i) } catch (e: Exception) { null }
+            collect(child, out, depth + 1)
+        }
+    }
+
+    companion object {
+        fun isEnabled(c: Context): Boolean {
+            val me = ComponentName(c, PangoAccessibilityService::class.java)
+            val list = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            return list.split(':').any {
+                val cn = ComponentName.unflattenFromString(it)
+                cn != null && cn.packageName == me.packageName && cn.className == me.className
+            }
+        }
+    }
+}

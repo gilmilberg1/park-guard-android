@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Park Guard</string>
+    <string name="a11y_label">Park Guard: זיהוי חניה בפנגו</string>
+    <string name="a11y_desc">Park Guard קורא רק את המסך של אפליקציית פנגו, כדי לזהות מתי הפעלת חניה ומתי עצרת אותה. הוא לא קורא שום אפליקציה אחרת ולא שולח מידע לשום מקום.</string>
+    <string name="tile_label">חניה בפנגו</string>
+</resources>
