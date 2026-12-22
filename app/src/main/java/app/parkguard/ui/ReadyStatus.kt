@@ -40,8 +40,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Three ways to show "screen reading, car, location" on the idle screen, for gil to pick from. */
-enum class StatusStyle { Bubbles, Dashboard, Ring }
+/** How "screen reading, car, location" is shown on the idle screen. gil picked the ring. */
+enum class StatusStyle { Ring }
 
 private data class ReadyItem(val icon: ImageVector, val label: String, val value: String, val ok: Boolean, val hue: Color)
 
@@ -62,79 +62,7 @@ private fun items(s: MainState): List<ReadyItem> {
 fun ReadyStatus(s: MainState, style: StatusStyle) {
     val list = items(s)
     when (style) {
-        StatusStyle.Bubbles -> Bubbles(list)
-        StatusStyle.Dashboard -> Dashboard(list)
         StatusStyle.Ring -> Ring(list)
-    }
-}
-
-// ------------------------------------------------------------------ A: bubbles
-
-@Composable
-private fun Bubbles(list: List<ReadyItem>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        list.forEach { Bubble(it, Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-private fun Bubble(it: ReadyItem, modifier: Modifier) {
-    val p = Pg
-    val c = if (it.ok) it.hue else p.Muted
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(84.dp)) {
-                val ctr = Offset(size.width / 2, size.height / 2)
-                val r = 32.dp.toPx()
-                // A soft halo, the bubble itself, and a shine near the top.
-                drawCircle(c.copy(alpha = 0.14f), size.minDimension / 2, ctr)
-                drawCircle(
-                    Brush.radialGradient(listOf(c.copy(alpha = 0.55f), c), center = ctr - Offset(r * 0.35f, r * 0.45f), radius = r * 1.5f),
-                    r, ctr
-                )
-                drawOval(
-                    Color.White.copy(alpha = 0.30f),
-                    topLeft = ctr - Offset(r * 0.55f, r * 0.82f), size = Size(r * 0.8f, r * 0.42f)
-                )
-            }
-            Icon(it.icon, null, tint = Color.White, modifier = Modifier.size(30.dp))
-            Box(
-                Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp).size(24.dp).clip(CircleShape)
-                    .background(p.Surface).padding(3.dp).clip(CircleShape).background(if (it.ok) c else p.Amber),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (it.ok) Icons.Rounded.Check else Icons.Rounded.PriorityHigh, null, tint = Color.White, modifier = Modifier.size(13.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(it.label, style = MaterialTheme.typography.titleSmall, color = p.Ink, textAlign = TextAlign.Center)
-        Text(it.value, style = MaterialTheme.typography.bodySmall, color = if (it.ok) p.Sub else p.Amber, textAlign = TextAlign.Center)
-    }
-}
-
-// ------------------------------------------------------------------ B: a car dashboard strip
-
-@Composable
-private fun Dashboard(list: List<ReadyItem>) {
-    val p = Pg
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(22.dp)).background(p.Surface2)
-    ) {
-        list.forEachIndexed { i, it ->
-            val c = if (it.ok) it.hue else p.Amber
-            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 14.dp)) {
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c))
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(it.icon, null, tint = c, modifier = Modifier.size(22.dp)) }
-                Spacer(Modifier.height(10.dp))
-                Text(it.label, style = MaterialTheme.typography.labelMedium, color = p.Sub)
-                Text(it.value, style = MaterialTheme.typography.titleSmall, color = if (it.ok) p.Ink else p.Amber)
-            }
-            if (i < list.size - 1) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(p.Line))
-        }
     }
 }
 

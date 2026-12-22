@@ -107,7 +107,7 @@ class MainActions(
 
 /** The main screen: the map of where you parked, with everything else on a sheet over it. */
 @Composable
-fun MainScreen(s: MainState, a: MainActions, status: StatusStyle = StatusStyle.Bubbles) = MapMain(s, a, status)
+fun MainScreen(s: MainState, a: MainActions, status: StatusStyle = StatusStyle.Ring) = MapMain(s, a, status)
 
 @Composable
 internal fun SetupBanner(s: MainState, a: MainActions) {

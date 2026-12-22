@@ -126,13 +126,9 @@ class ScreenshotTest {
     private val mapIdle get() = idleState.copy(pin = spot, here = near, a11yOn = true, btReady = true, locReady = false)
 
     @Test fun lightActive() = mapShot("90_light_active", MapPalette) { MainScreen(mapActive, MainActions()) }
-    @Test fun lightIdleBubbles() = mapShot("91_light_idle_bubbles", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
-    @Test fun lightIdleDashboard() = mapShot("92_light_idle_dashboard", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
     @Test fun lightIdleRing() = mapShot("93_light_idle_ring", MapPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun lightSettings() = shot("94_light_settings", palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
     @Test fun darkActive() = mapShot("95_dark_active", DarkPalette) { MainScreen(mapActive, MainActions()) }
-    @Test fun darkIdleBubbles() = mapShot("96_dark_idle_bubbles", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Bubbles) }
-    @Test fun darkIdleDashboard() = mapShot("97_dark_idle_dashboard", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Dashboard) }
     @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun darkSettingsTheme() = shot("99_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
