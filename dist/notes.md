@@ -1,9 +1,8 @@
-Park Guard 1.0, the first version.
+Park Guard 1.1: detects parking from Pango's real screens.
 
-- Detects from Pango's screen when you start and stop street parking.
-- Alerts when the phone connects to the car, when driving is detected, or when you move away from where you parked.
-- A strong notification with an "open Pango" button that repeats until you react. The app never stops parking by itself.
-- A manual "I started parking" button and a quick-settings tile as a fallback.
-- Learn mode that records Pango's screen texts to tune the detection.
+- Recognizes Pango's active parking ("החניה הופעלה", "החניה תסתיים ב...") and its start screen.
+- Ignores commas and line breaks in Pango's texts.
+- Reads the time Pango will end the parking by itself and clears the parking then, without an alert.
+- Waits a moment before treating the start screen as "parking stopped", so a screen that flashes while loading doesn't count.
 
-Install: download ParkGuard.apk on the phone and open it.
+Installs over 1.0 (same signing key).
