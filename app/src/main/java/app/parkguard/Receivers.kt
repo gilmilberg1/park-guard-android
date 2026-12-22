@@ -80,11 +80,27 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
+/** Pango's own end time for the parking has passed. */
+class EndReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val p = Prefs(context)
+        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+            ParkingManager.stopParking(context, "auto")
+        }
+    }
+}
+
 /** After a reboot or an update, put the signals back if parking is still active. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Prefs(context)
+        p.migrate()
+        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+            ParkingManager.stopParking(context, "auto")
+            return
+        }
         if (p.active) {
+            EndAlarm.schedule(context)
             Alerts.showOngoing(context)
             Signals.refresh(context)
             if (p.alerting) Reminder.schedule(context, 1)

@@ -11,11 +11,27 @@ object ParkingManager {
     /** Signals in the first moments after parking starts are ignored (e.g. the car's Bluetooth reconnecting). */
     private const val GRACE_MS = 90_000L
 
+    /** A stop read from Pango and then contradicted within this time is undone. */
+    private const val UNDO_MS = 180_000L
+
     fun startParking(context: Context, source: String) {
         val c = context.applicationContext
         val p = Prefs(c)
         if (p.active) return
+        if (source == "pango" && p.stopAt > 0 && System.currentTimeMillis() - p.stopAt < UNDO_MS) {
+            // Pango showed parking as stopped a moment ago and now as running: that stop was a
+            // false reading (e.g. the start screen flashing while Pango loads). Resume the same parking.
+            p.removeLastHistory()
+            p.sp.edit().putBoolean("active", true).putLong("stopAt", 0L).apply()
+            Alerts.showOngoing(c)
+            Signals.register(c)
+            EndAlarm.schedule(c)
+            ParkingTileService.refresh(c)
+            return
+        }
         p.sp.edit()
+            .putLong("endTime", 0L)
+            .putLong("stopAt", 0L)
             .putBoolean("active", true)
             .putLong("startTime", System.currentTimeMillis())
             .putString("source", source)
@@ -30,12 +46,23 @@ object ParkingManager {
         ParkingTileService.refresh(c)
     }
 
-    /** how: "pango" (seen stopped in Pango), "manual" (user said so). */
+    /** Pango said when it will end the parking by itself. */
+    fun setEndTime(context: Context, t: Long) {
+        val c = context.applicationContext
+        val p = Prefs(c)
+        if (!p.active || t <= 0L || t == p.endTime) return
+        p.endTime = t
+        EndAlarm.schedule(c)
+        Alerts.showOngoing(c)
+    }
+
+    /** how: "pango" (seen stopped in Pango), "auto" (Pango's own end time passed), "manual" (user said so). */
     fun stopParking(context: Context, how: String) {
         val c = context.applicationContext
         val p = Prefs(c)
         if (!p.active) return
         val label = when {
+            how == "auto" -> "הסתיימה לבד בשעה שפנגו קבעה"
             how == "pango" && p.hadAlert -> "נעצרה בפנגו אחרי התראה"
             how == "pango" -> "נעצרה בפנגו"
             p.hadAlert -> "סימנת שעצרת, אחרי התראה"
@@ -46,8 +73,10 @@ object ParkingManager {
             .putBoolean("active", false)
             .putBoolean("alerting", false)
             .putInt("alertCount", 0)
+            .putLong("stopAt", if (how == "pango") System.currentTimeMillis() else 0L)
             .apply()
         Reminder.cancel(c)
+        EndAlarm.cancel(c)
         Alerts.cancelAll(c)
         Signals.unregister(c)
         ParkingTileService.refresh(c)
@@ -58,6 +87,11 @@ object ParkingManager {
         val c = context.applicationContext
         val p = Prefs(c)
         if (!p.active) return
+        if (p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+            // Pango already ended it by itself; nothing to remind about.
+            stopParking(c, "auto")
+            return
+        }
         if (System.currentTimeMillis() - p.startTime < GRACE_MS) return
         if (p.alerting) return
         p.sp.edit()
@@ -74,6 +108,10 @@ object ParkingManager {
         val c = context.applicationContext
         val p = Prefs(c)
         if (!p.active || !p.alerting) return
+        if (p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+            stopParking(c, "auto")
+            return
+        }
         val next = p.alertCount + 1
         if (next > p.maxRepeats) {
             // Stop nagging. A new signal (e.g. the next drive) can alert again.

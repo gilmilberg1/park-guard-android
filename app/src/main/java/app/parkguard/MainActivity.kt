@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        prefs.migrate()
         Alerts.ensureChannels(this)
         content = buildPage("Park Guard", "שומר שלא תשכח את פנגו") {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -71,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         }
         val c = content.card(Ui.GREEN_L, Ui.GREEN_B)
         c.row("🅿️", "חניה פעילה בפנגו", "התחילה ב-${Alerts.time(prefs.startTime)} · לפני ${ago(minutes)}", titleColor = Ui.GREEN)
+        if (prefs.endTime > 0) c.row("⏰", "פנגו תסיים אותה לבד ב-${Alerts.time(prefs.endTime)}")
         c.divider()
         val where = if (prefs.hasLocation) "מקום החניה נשמר" else "מקום החניה לא נשמר (צריך הרשאת מיקום)"
         c.row("📍", where)

@@ -57,7 +57,7 @@ class LearnActivity : AppCompatActivity() {
             val c = content.card(padDp = 14)
             val (label, bg, fg) = when (o.optString("r")) {
                 "active" -> Triple("זוהה: חניה פעילה", Ui.GREEN_L, Ui.GREEN)
-                "stopped" -> Triple("זוהה: חניה נעצרה", Ui.AMBER_L, Ui.AMBER)
+                "stopped" -> Triple("זוהה: אין חניה", Ui.AMBER_L, Ui.AMBER)
                 else -> Triple("לא זוהה כלום", 0xFFEBEEF2.toInt(), Ui.SUB)
             }
             c.row(null, "מסך פנגו · ${fmt.format(Date(o.getLong("t")))}", null, pill(label, bg, fg, 13f))
@@ -78,10 +78,10 @@ class LearnActivity : AppCompatActivity() {
         val activeEdit = editor(prefs.activeWords)
         k.addView(activeEdit)
         k.space(12)
-        k.text("חניה נעצרה, אם מופיעה אחת מאלה:", 15f, bold = true, color = Ui.AMBER)
+        k.text("אין חניה (מסך ההתחלה או סיום), אם מופיעה אחת מאלה:", 15f, bold = true, color = Ui.AMBER)
         val stopEdit = editor(prefs.stopWords)
         k.addView(stopEdit)
-        k.text("מילה אחת או ביטוי בכל שורה. \"חניה\" ו\"חנייה\" נחשבות אותו דבר.", 13f, color = Ui.MUTED, topDp = 6)
+        k.text("מילה אחת או ביטוי בכל שורה. \"חניה\" ו\"חנייה\" נחשבות אותו דבר, וגם פסיקים ושורות חדשות לא משנים.", 13f, color = Ui.MUTED, topDp = 6)
         k.space(8)
         k.addView(smallButton("שמור מילים") {
             prefs.activeWords = activeEdit.text.toString().lines()
@@ -113,7 +113,7 @@ class LearnActivity : AppCompatActivity() {
     private fun addWordDialog(word: String) {
         AlertDialog.Builder(this)
             .setTitle("\"$word\"")
-            .setItems(arrayOf("להוסיף למילים של חניה פעילה", "להוסיף למילים של חניה שנעצרה")) { _, which ->
+            .setItems(arrayOf("להוסיף למילים של חניה פעילה", "להוסיף למילים של אין חניה")) { _, which ->
                 if (which == 0) prefs.activeWords = (prefs.activeWords + word).distinct()
                 else prefs.stopWords = (prefs.stopWords + word).distinct()
                 Toast.makeText(this, "נוסף", Toast.LENGTH_SHORT).show()
@@ -135,7 +135,7 @@ class LearnActivity : AppCompatActivity() {
             sb.append('\n')
         }
         sb.append("מילים לחניה פעילה: ").append(prefs.activeWords.joinToString(" | ")).append('\n')
-        sb.append("מילים לחניה שנעצרה: ").append(prefs.stopWords.joinToString(" | ")).append('\n')
+        sb.append("מילים לאין חניה: ").append(prefs.stopWords.joinToString(" | ")).append('\n')
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, sb.toString())
         startActivity(Intent.createChooser(send, "שליחת ההקלטה"))
     }

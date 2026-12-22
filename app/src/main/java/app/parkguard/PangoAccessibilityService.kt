@@ -23,6 +23,11 @@ class PangoAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastSignature = 0
     private var pending = false
+    // A start-screen reading must hold for a moment before it counts as "parking stopped",
+    // because Pango can show its start screen briefly while it loads an active parking.
+    private var stopSeenAt = 0L
+    private var lastStopScan = 0L
+    private val confirmStop = Runnable { scanNow() }
 
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = BtReceiver.handle(context, intent)
@@ -42,7 +47,12 @@ class PangoAccessibilityService : AccessibilityService() {
         try {
             ContextCompat.registerReceiver(this, btReceiver, f, ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { }
-        if (Prefs(this).active) Signals.register(this)
+        val p = Prefs(this)
+        p.migrate()
+        if (p.active) {
+            Signals.register(this)
+            EndAlarm.schedule(this)
+        }
     }
 
     override fun onDestroy() {
@@ -68,7 +78,7 @@ class PangoAccessibilityService : AccessibilityService() {
         if (texts.isEmpty()) return
         val p = Prefs(this)
         p.lastPangoSeen = System.currentTimeMillis()
-        val (result, _) = Matcher.classify(texts, p.activeWords, p.stopWords)
+        val (result, word) = Matcher.classify(texts, p.activeWords, p.stopWords)
 
         val signature = texts.joinToString("|").hashCode()
         if (p.learnMode && signature != lastSignature) {
@@ -81,9 +91,30 @@ class PangoAccessibilityService : AccessibilityService() {
         }
         lastSignature = signature
 
+        val now = System.currentTimeMillis()
         when (result) {
-            Matcher.Result.ACTIVE -> if (!p.active) ParkingManager.startParking(this, "pango")
-            Matcher.Result.STOPPED -> if (p.active) ParkingManager.stopParking(this, "pango")
+            Matcher.Result.ACTIVE -> {
+                stopSeenAt = 0L
+                handler.removeCallbacks(confirmStop)
+                if (!p.active) ParkingManager.startParking(this, "pango")
+                val end = Matcher.parseEndTime(texts, now)
+                if (end > 0) ParkingManager.setEndTime(this, end)
+            }
+            Matcher.Result.STOPPED -> if (p.active) {
+                if (Matcher.isStrongEnd(word)) {
+                    ParkingManager.stopParking(this, "pango")
+                } else {
+                    if (stopSeenAt == 0L || now - lastStopScan > STOP_GAP_MS) stopSeenAt = now
+                    lastStopScan = now
+                    if (now - stopSeenAt >= STOP_HOLD_MS) {
+                        stopSeenAt = 0L
+                        ParkingManager.stopParking(this, "pango")
+                    } else {
+                        handler.removeCallbacks(confirmStop)
+                        handler.postDelayed(confirmStop, STOP_HOLD_MS + 300)
+                    }
+                }
+            }
             Matcher.Result.NONE -> {}
         }
     }
@@ -99,6 +130,9 @@ class PangoAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val STOP_HOLD_MS = 2500L
+        private const val STOP_GAP_MS = 5000L
+
         fun isEnabled(c: Context): Boolean {
             val me = ComponentName(c, PangoAccessibilityService::class.java)
             val list = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

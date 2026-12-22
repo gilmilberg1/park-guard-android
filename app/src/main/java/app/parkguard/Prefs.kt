@@ -45,6 +45,14 @@ class Prefs(context: Context) {
     var carConnected: Boolean
         get() = sp.getBoolean("carConnected", false)
         set(v) = sp.edit().putBoolean("carConnected", v).apply()
+    /** When Pango says it will end the parking by itself (0 = unknown). */
+    var endTime: Long
+        get() = sp.getLong("endTime", 0L)
+        set(v) = sp.edit().putLong("endTime", v).apply()
+    /** Last stop that came from Pango's screen, kept briefly in case it was a false reading. */
+    var stopAt: Long
+        get() = sp.getLong("stopAt", 0L)
+        set(v) = sp.edit().putLong("stopAt", v).apply()
     var lastPangoSeen: Long
         get() = sp.getLong("lastPangoSeen", 0L)
         set(v) = sp.edit().putLong("lastPangoSeen", v).apply()
@@ -107,6 +115,13 @@ class Prefs(context: Context) {
         sp.edit().putString("captures", arr.toString()).apply()
     }
 
+    /** Run at start: replace old default words that the user never edited. */
+    fun migrate() {
+        if (sp.getInt("wordsVersion", 1) < WORDS_VERSION) {
+            sp.edit().remove("activeWords").remove("stopWords").putInt("wordsVersion", WORDS_VERSION).apply()
+        }
+    }
+
     fun clearCaptures() = sp.edit().putString("captures", "[]").apply()
 
     // ---- history: JSON array of {s, e, how}
@@ -120,26 +135,37 @@ class Prefs(context: Context) {
         sp.edit().putString("history", arr.toString()).apply()
     }
 
+    /** Undo the last history entry (used when a stop turns out to be a false reading). */
+    fun removeLastHistory() {
+        val old = history()
+        val arr = JSONArray()
+        for (i in 1 until old.length()) arr.put(old.get(i))
+        sp.edit().putString("history", arr.toString()).apply()
+    }
+
     companion object {
         const val NAME = "parkguard"
         const val MAX_CAPTURES = 40
 
-        // Guesses until we learn Pango's real wording. Editable in the app.
+        // Learned from Pango's real screens (Dec 2026). Editable in the app.
         val DEFAULT_ACTIVE = listOf(
-            "חניה פעילה",
-            "עצור חניה",
-            "הפסק חניה",
-            "סיים חניה",
-            "עצירת חניה"
+            "החניה הופעלה",
+            "החניה תסתיים",
+            "תסתיים אוטומטית",
+            "חניה פעילה"
         )
+        // Pango's start screen, shown only when no parking is running, and end messages.
         val DEFAULT_STOP = listOf(
+            "באיזו עיר חנית",
+            "בחרו אזור חניה",
+            "חניתי",
             "החניה הסתיימה",
             "החניה הופסקה",
-            "החניה נעצרה",
-            "חניה הסתיימה",
-            "התחל חניה",
-            "הפעל חניה"
+            "החניה נעצרה"
         )
+
+        /** Bump when the default words change, so phones that never edited them get the new ones. */
+        const val WORDS_VERSION = 2
 
         private fun lines(s: String): List<String> =
             s.split('\n').map { it.trim() }.filter { it.isNotEmpty() }

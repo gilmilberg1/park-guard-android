@@ -80,7 +80,11 @@ object Alerts {
             .setSmallIcon(R.drawable.ic_stat_shield)
             .setColor(TEAL)
             .setContentTitle("חניה פעילה בפנגו")
-            .setContentText("מ-${time(p.startTime)}. אזכיר לך לעצור כשתצא מהחניה.")
+            .setContentText(
+                "מ-${time(p.startTime)}" +
+                    (if (p.endTime > 0) ", פנגו תסיים אותה לבד ב-${time(p.endTime)}" else "") +
+                    ". אזכיר לך לעצור כשתצא מהחניה."
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(true)
@@ -148,6 +152,32 @@ object Reminder {
             else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi(c))
         } catch (e: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi(c))
+        }
+    }
+
+    fun cancel(c: Context) {
+        c.getSystemService(AlarmManager::class.java)?.cancel(pi(c))
+    }
+}
+
+/** Clears the parking at the time Pango said it would end it by itself. */
+object EndAlarm {
+    private fun pi(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 31, Intent(c, EndReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    fun schedule(c: Context) {
+        val p = Prefs(c)
+        if (!p.active || p.endTime <= 0L) return
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        val at = p.endTime + 60_000L
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        try {
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
         }
     }
 
