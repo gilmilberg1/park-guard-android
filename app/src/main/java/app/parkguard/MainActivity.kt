@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
                     val s = o.getLong("s")
                     HistoryItem(
                         DateUtils.getRelativeTimeSpanString(s, now, DateUtils.DAY_IN_MILLIS).toString(),
-                        "${Alerts.time(s)}–${Alerts.time(o.getLong("e"))}",
+                        "${Alerts.time(s)} עד ${Alerts.time(o.getLong("e"))}",
                         o.optString("how")
                     )
                 }

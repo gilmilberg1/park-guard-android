@@ -143,8 +143,8 @@ class SettingsActions(
 fun SettingsScreen(s: SettingsState, a: SettingsActions) {
     Page("הגדרות", onBack = a.back) {
         Panel(bg = Pg.MintDim, padding = 16.dp) {
-            ListRow(icon = Icons.Rounded.Science, title = "בדיקה: התראת יציאה מהחניה",
-                subtitle = "תקפוץ בעוד 10 שניות. נעל את המסך כדי לראות גם את המסך המלא.", titleColor = Pg.Mint,
+            ListRow(icon = Icons.Rounded.Science, title = "בדיקת התראת יציאה",
+                subtitle = "קופצת בעוד 10 שניות. נעל את המסך כדי לראות גם את המסך המלא.", titleColor = Pg.Mint,
                 onClick = a.testLeave) {
                 SmallAction("שלח", Pg.Mint, a.testLeave)
             }

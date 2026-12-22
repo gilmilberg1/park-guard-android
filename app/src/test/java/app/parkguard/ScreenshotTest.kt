@@ -69,9 +69,9 @@ class ScreenshotTest {
     }
 
     private val history = listOf(
-        HistoryItem("היום", "17:26–20:00", "הסתיימה לבד בשעה שפנגו קבעה"),
-        HistoryItem("אתמול", "18:20–19:05", "נעצרה בפנגו אחרי התראה"),
-        HistoryItem("יום ראשון", "10:02–11:40", "נעצרה בפנגו"),
+        HistoryItem("היום", "17:26 עד 20:00", "הסתיימה לבד בשעה שפנגו קבעה"),
+        HistoryItem("אתמול", "18:20 עד 19:05", "נעצרה בפנגו אחרי התראה"),
+        HistoryItem("יום ראשון", "10:02 עד 11:40", "נעצרה בפנגו"),
     )
 
     private val active = MainState(
