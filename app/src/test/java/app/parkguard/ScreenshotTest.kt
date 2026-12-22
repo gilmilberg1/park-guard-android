@@ -42,6 +42,7 @@ import app.parkguard.ui.DarkPalette
 import app.parkguard.ui.MapPalette
 import app.parkguard.ui.GeoPoint
 import app.parkguard.ui.LocalTiles
+import app.parkguard.ui.LocalMapImage
 import app.parkguard.ui.NetTileSource
 import app.parkguard.ui.StatusStyle
 import app.parkguard.ui.TileSource
@@ -131,6 +132,32 @@ class ScreenshotTest {
     @Test fun darkActive() = mapShot("95_dark_active", DarkPalette) { MainScreen(mapActive, MainActions()) }
     @Test fun darkIdleRing() = mapShot("98_dark_idle_ring", DarkPalette, tall = true) { MainScreen(mapIdle, MainActions(), StatusStyle.Ring) }
     @Test fun darkSettingsTheme() = shot("99_dark_settings") { SettingsScreen(settingsState("dark"), SettingsActions()) }
+    // Map style previews: the map picture comes from MapLibre in headless Chrome (tools/mapshots),
+    // everything over it is the app's own drawing.
+    private fun styleShot(style: String, palette: PgPalette, idle: Boolean) {
+        val f = java.io.File("build/mapshots/${style}_${if (idle) "idle" else "active"}.png")
+        if (!f.exists()) return
+        val img = BitmapFactory.decodeFile(f.path).asImageBitmap()
+        compose.setContent {
+            ParkGuardTheme(palette) {
+                CompositionLocalProvider(LocalMapImage provides img) { MainScreen(if (idle) mapIdle else mapActive, MainActions()) }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/s_${style}_${if (idle) "idle" else "active"}.png")
+    }
+
+    @Test fun stylePositronA() = styleShot("positron", MapPalette, false)
+    @Test fun stylePositronI() = styleShot("positron", MapPalette, true)
+    @Test fun styleBrightA() = styleShot("bright", MapPalette, false)
+    @Test fun styleBrightI() = styleShot("bright", MapPalette, true)
+    @Test fun styleLibertyA() = styleShot("liberty", MapPalette, false)
+    @Test fun styleLibertyI() = styleShot("liberty", MapPalette, true)
+    @Test fun styleDarkA() = styleShot("dark", DarkPalette, false)
+    @Test fun styleDarkI() = styleShot("dark", DarkPalette, true)
+    @Test fun styleFiordA() = styleShot("fiord", DarkPalette, false)
+    @Test fun styleFiordI() = styleShot("fiord", DarkPalette, true)
+
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
         MainScreen(mapActive.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())

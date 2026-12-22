@@ -6,3 +6,4 @@ local.properties
 *.jks
 *.keystore
 signing/
+tools/mapshots/node_modules/

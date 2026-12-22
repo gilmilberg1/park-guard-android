@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Renders one OpenFreeMap style at a spot, for the app's screenshot previews (not part of the app). -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>html,body,#m{margin:0;width:100%;height:100%}</style>
+</head><body><div id="m"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const style = q.get("style");
+maplibregl.setRTLTextPlugin("https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js", false);
+fetch("https://tiles.openfreemap.org/styles/" + style).then(r => r.json()).then(s => {
+  // Hebrew names first, like the app will show them.
+  for (const l of s.layers) {
+    if (l.layout && l.layout["text-field"]) l.layout["text-field"] = ["coalesce", ["get", "name:he"], ["get", "name"]];
+  }
+  const map = new maplibregl.Map({
+    container: "m", style: s, interactive: false, attributionControl: false, fadeDuration: 0,
+    center: [parseFloat(q.get("lng")), parseFloat(q.get("lat"))], zoom: parseFloat(q.get("zoom")),
+  });
+  map.setPadding({ top: parseFloat(q.get("top") || 0), bottom: parseFloat(q.get("bottom") || 0), left: 0, right: 0 });
+  map.jumpTo({ center: [parseFloat(q.get("lng")), parseFloat(q.get("lat"))] });
+  map.once("idle", () => setTimeout(() => { window.done = true; }, 800));
+}).catch(e => { window.failed = String(e); window.done = true; });
+</script></body></html>

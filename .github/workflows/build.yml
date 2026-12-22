@@ -28,6 +28,15 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
 
+      # Map style previews (MapLibre in headless Chrome), used as backgrounds by the screenshot tests.
+      - name: Map style previews
+        if: always()
+        continue-on-error: true
+        run: |
+          cd tools/mapshots
+          npm install --silent --no-audit --no-fund
+          node render.mjs ../../app/build/mapshots 2>&1 | tee ../../mapshots.log
+
       # Render the real screens (Robolectric + Roborazzi), to compare them with the design.
       - name: Screenshots of the real screens
         if: always()
@@ -39,6 +48,8 @@ jobs:
           cp -r app/build/screenshots/* shots/ 2>/dev/null || true
           cp -r app/build/reports/tests shots/test-report 2>/dev/null || true
           cp test.log shots/ || true
+          cp mapshots.log shots/ 2>/dev/null || true
+          mkdir -p shots/mapshots && cp app/build/mapshots/*.png shots/mapshots/ 2>/dev/null || true
           (cd shots && zip -qr ../screenshots.zip .)
 
       # The APK is signed outside CI with a key that never enters this public repo.

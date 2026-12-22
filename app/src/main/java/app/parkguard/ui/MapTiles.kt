@@ -90,3 +90,6 @@ class NetTileSource(cacheDir: File) : TileSource {
 
 /** Set by screenshot tests; the app leaves it empty and uses [NetTileSource]. */
 val LocalTiles = staticCompositionLocalOf<TileSource?> { null }
+
+/** For screenshot tests: a ready picture of the whole map area, drawn in place of tiles. */
+val LocalMapImage = staticCompositionLocalOf<ImageBitmap?> { null }

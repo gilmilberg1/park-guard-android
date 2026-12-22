@@ -161,6 +161,7 @@ private fun MapView(modifier: Modifier, s: MainState) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     val tiles = remember { mutableStateMapOf<String, ImageBitmap>() }
     val tint = remember(p.isDark) { mapTint(p.isDark) }
+    val still = LocalMapImage.current
     var failed by remember { mutableIntStateOf(0) }
 
     Box(modifier.onSizeChanged { size = it }) {
@@ -203,7 +204,8 @@ private fun MapView(modifier: Modifier, s: MainState) {
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(land)
                 val side = kotlin.math.ceil(tilePx).toInt() + 1
-                for (tx in x0..x1) for (ty in y0..y1) {
+                if (still != null) drawImage(still, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
+                else for (tx in x0..x1) for (ty in y0..y1) {
                     val img = tiles["$z-$tx-$ty"] ?: continue
                     drawImage(
                         img, dstOffset = IntOffset((tx * tilePx - ox).toInt(), (ty * tilePx - oy).toInt()),
