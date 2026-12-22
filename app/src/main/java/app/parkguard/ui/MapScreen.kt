@@ -157,7 +157,11 @@ private fun MapView(modifier: Modifier, s: MainState) {
                 for (tx in x0..x1) for (ty in y0..y1) {
                     val k = "$z-$tx-$ty"
                     if (tiles.containsKey(k)) continue
-                    source.cached(z, tx, ty)?.let { tiles[k] = it; continue }
+                    val hit = source.cached(z, tx, ty)
+                    if (hit != null) {
+                        tiles[k] = hit
+                        continue
+                    }
                     launch { source.load(z, tx, ty)?.let { tiles[k] = it } ?: run { failed++ } }
                 }
             }
