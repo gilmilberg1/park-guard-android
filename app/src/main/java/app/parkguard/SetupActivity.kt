@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
@@ -78,7 +79,27 @@ class SetupActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 34) {
             list.add(SetupStep(Icons.Rounded.ScreenLockPortrait, "התראה על מסך הנעילה", "מסך מלא כמו שעון מעורר כשהטלפון נעול", st[6], { openFullScreenSettings() }))
         }
+        val overlayOn = FloatingAlert.allowed(this)
+        list.add(SetupStep(Icons.Rounded.PictureInPicture, "חלון צף מעל אפליקציות",
+            when {
+                !overlayOn -> "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח: Park Guard, הפעל."
+                xiaomi -> "עוד צעד בשיאומי: הרשאות אחרות, \"הצגת חלונות קופצים בזמן ריצה ברקע\", אפשר."
+                else -> "מופעל"
+            },
+            st.last(), { askOverlay() },
+            confirm = if (xiaomi && overlayOn && !prefs.miuiPopupConfirmed) ({ prefs.miuiPopupConfirmed = true; tick.intValue += 1 }) else null))
         return list
+    }
+
+    private fun askOverlay() {
+        if (!FloatingAlert.allowed(this)) {
+            openSafe(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } else if (isXiaomi()) {
+            val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                .putExtra("extra_pkgname", packageName)
+            if (!tryOpen(miui)) openAppDetails()
+        } else openAppDetails()
     }
 
     private fun carSub(): String = when {
@@ -186,7 +207,8 @@ class SetupActivity : AppCompatActivity() {
                 batteryIgnored(c) && (!xiaomi || p.miuiBatteryConfirmed),
                 !xiaomi || p.autostartConfirmed,
                 fullScreenAllowed(c)
-            ).let { if (Build.VERSION.SDK_INT >= 34) it else it.take(6) }
+            ).let { if (Build.VERSION.SDK_INT >= 34) it else it.take(6) } +
+                (FloatingAlert.allowed(c) && (!xiaomi || p.miuiPopupConfirmed))
         }
 
         fun fullScreenAllowed(c: Context): Boolean =

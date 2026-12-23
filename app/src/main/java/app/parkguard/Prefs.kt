@@ -100,6 +100,10 @@ class Prefs(context: Context) {
     var autostartConfirmed: Boolean
         get() = sp.getBoolean("autostartOk", false)
         set(v) = sp.edit().putBoolean("autostartOk", v).apply()
+    var miuiPopupConfirmed: Boolean
+        get() = sp.getBoolean("miuiPopupOk", false)
+        set(v) = sp.edit().putBoolean("miuiPopupOk", v).apply()
+
     var miuiBatteryConfirmed: Boolean
         get() = sp.getBoolean("miuiBatteryOk", false)
         set(v) = sp.edit().putBoolean("miuiBatteryOk", v).apply()

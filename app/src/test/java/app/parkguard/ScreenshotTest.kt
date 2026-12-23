@@ -61,6 +61,7 @@ import app.parkguard.ui.SettingsActions
 import app.parkguard.ui.SettingsScreen
 import app.parkguard.ui.SettingsState
 import app.parkguard.ui.SetupScreen
+import androidx.compose.material.icons.rounded.PictureInPicture
 import app.parkguard.ui.SetupStep
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -252,6 +253,7 @@ class ScreenshotTest {
                 SetupStep(Icons.Rounded.BatteryChargingFull, "סוללה ללא הגבלות", "כדי לעבוד ברקע", true),
                 SetupStep(Icons.Rounded.RestartAlt, "הפעלה אוטומטית", "הגדרה של שיאומי", false, confirm = {}),
                 SetupStep(Icons.Rounded.ScreenLockPortrait, "התראה על מסך הנעילה", "מסך מלא כמו שעון מעורר", true),
+                SetupStep(Icons.Rounded.PictureInPicture, "חלון צף מעל אפליקציות", "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח: Park Guard, הפעל.", false),
             ), onTest = {}, onDone = {}
         )
     }

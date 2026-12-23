@@ -21,6 +21,9 @@ object Alerts {
     private const val CH_ONGOING = "parking_ongoing"
     private const val CH_ALERT = "parking_alert_v1"
     private const val CH_END = "parking_end_v1"
+    // Used when the app's own floating alert is on screen: sound and vibration, no second pop-up.
+    private const val CH_ALERT_FLOAT = "parking_alert_float_v1"
+    private const val CH_END_FLOAT = "parking_end_float_v1"
     const val ID_ONGOING = 1
     const val ID_ALERT = 2
     const val ID_END = 3
@@ -58,9 +61,24 @@ object Alerts {
             vibrationPattern = longArrayOf(0, 400, 200, 400)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
+        val alertFloat = NotificationChannel(CH_ALERT_FLOAT, "התראה: יצאת מהחניה (עם החלון הצף)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "צליל ורטט כשהחלון הצף של האפליקציה מופיע על המסך"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 1200)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            setSound(alert.sound, alert.audioAttributes)
+        }
+        val endFloat = NotificationChannel(CH_END_FLOAT, "התראה: החניה עומדת להיגמר (עם החלון הצף)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "צליל ורטט כשהחלון הצף של האפליקציה מופיע על המסך"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 400, 200, 400)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
         nm.createNotificationChannel(ongoing)
         nm.createNotificationChannel(alert)
         nm.createNotificationChannel(end)
+        nm.createNotificationChannel(alertFloat)
+        nm.createNotificationChannel(endFloat)
     }
 
     fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t))
@@ -140,7 +158,14 @@ object Alerts {
         }
         val text = if (test) "כך תיראה ההתראה כשתצא מהחניה. שום דבר לא משתנה בחניה."
         else "פנגו פעילה מ-${time(p.startTime)}. $reason"
-        val b = NotificationCompat.Builder(c, CH_ALERT)
+        val now = System.currentTimeMillis()
+        val floating = FloatingAlert.show(c, app.parkguard.ui.FloatModel(
+            end = false, test = test, reason = reason,
+            startTime = if (p.active) p.startTime else now - 16 * 60_000L,
+            endTime = if (p.active) p.endTime else 0L,
+            reminder = if (count > 1) "תזכורת $count מתוך $max" else null,
+        ))
+        val b = NotificationCompat.Builder(c, if (floating) CH_ALERT_FLOAT else CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_shield)
             .setColor(RED)
             .setContentTitle(title)
@@ -158,15 +183,22 @@ object Alerts {
             .setAutoCancel(true)
             .setContentIntent(mainIntent(c))
         // On the lock screen, show the full alert screen, like an alarm clock.
-        b.setFullScreenIntent(fullScreenIntent(c, test), true)
+        if (!floating) b.setFullScreenIntent(fullScreenIntent(c, test), true)
         try { NotificationManagerCompat.from(c).notify(ID_ALERT, b.build()) } catch (e: SecurityException) { }
     }
 
-    fun cancelAlert(c: Context) = NotificationManagerCompat.from(c).cancel(ID_ALERT)
+    fun cancelAlert(c: Context) {
+        NotificationManagerCompat.from(c).cancel(ID_ALERT)
+        FloatingAlert.hide(c, end = false)
+    }
 
-    fun cancelEnd(c: Context) = NotificationManagerCompat.from(c).cancel(ID_END)
+    fun cancelEnd(c: Context) {
+        NotificationManagerCompat.from(c).cancel(ID_END)
+        FloatingAlert.hide(c, end = true)
+    }
 
     fun cancelAll(c: Context) {
+        FloatingAlert.hide(c)
         val nm = NotificationManagerCompat.from(c)
         nm.cancel(ID_ALERT)
         nm.cancel(ID_ONGOING)
@@ -195,7 +227,13 @@ object Alerts {
             setOnClickPendingIntent(R.id.btn_open, openPangoIntent(c))
             setOnClickPendingIntent(R.id.btn_ok, action(c, ActionReceiver.END_OK, 25))
         }
-        val n = NotificationCompat.Builder(c, CH_END)
+        val now = System.currentTimeMillis()
+        val floating = FloatingAlert.show(c, app.parkguard.ui.FloatModel(
+            end = true, test = test, reason = "",
+            startTime = if (p.active && p.startTime > 0) p.startTime else now - 46 * 60_000L,
+            endTime = end,
+        ))
+        val n = NotificationCompat.Builder(c, if (floating) CH_END_FLOAT else CH_END)
             .setSmallIcon(R.drawable.ic_stat_shield)
             .setColor(AMBER)
             .setContentTitle(title)
