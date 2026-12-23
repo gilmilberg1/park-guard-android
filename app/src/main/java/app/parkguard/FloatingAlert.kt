@@ -41,6 +41,8 @@ object FloatingAlert {
     private var view: ComposeView? = null
     private var owner: Owner? = null
     private var shownEnd: Boolean? = null
+    private var shownState: androidx.compose.runtime.MutableState<Boolean>? = null
+    private var pendingRemove: Runnable? = null
     private val main = Handler(Looper.getMainLooper())
     private val autoHide = Runnable { view?.context?.let { hide(it) } }
     private const val SHOW_MS = 90_000L
@@ -65,7 +67,8 @@ object FloatingAlert {
     fun show(context: Context, m: FloatModel): Boolean {
         val c = context.applicationContext
         if (!canShowNow(c)) return false
-        hide(c)
+        hide(c, now = true)
+        val shown = androidx.compose.runtime.mutableStateOf(true)
         val wm = c.getSystemService(WindowManager::class.java) ?: return false
         val o = Owner().also { it.start() }
         val dark = dark(c)
@@ -85,8 +88,9 @@ object FloatingAlert {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 ParkGuardTheme(paletteFor(if (dark) "dark" else "light")) {
-                    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 22.dp)) {
-                        FloatingCard(m, dark, a)
+                    val top = with(androidx.compose.ui.platform.LocalDensity.current) { statusBarHeight(c).toDp() }
+                    Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = top + 8.dp, bottom = 22.dp)) {
+                        FloatingCard(m, dark, a, shown = shown.value)
                     }
                 }
             }
@@ -101,12 +105,13 @@ object FloatingAlert {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP
-            y = statusBarHeight(c)
-            windowAnimations = android.R.style.Animation_Toast
+            y = 0
+            // No system fade: the card itself glides in from under the status bar.
+            windowAnimations = 0
         }
         return try {
             wm.addView(v, lp)
-            view = v; owner = o; shownEnd = m.end
+            view = v; owner = o; shownEnd = m.end; shownState = shown
             main.removeCallbacks(autoHide)
             main.postDelayed(autoHide, SHOW_MS)
             true
@@ -116,15 +121,29 @@ object FloatingAlert {
         }
     }
 
-    /** Hide it. With [end] given, only if the shown alert is of that kind. */
-    fun hide(context: Context, end: Boolean? = null) {
+    /** Hide it: it glides back up, then the window goes. With [end] given, only if the shown alert is of that kind. */
+    fun hide(context: Context, end: Boolean? = null, now: Boolean = false) {
+        val app = context.applicationContext
         val run = Runnable {
             val v = view ?: return@Runnable
             if (end != null && shownEnd != end) return@Runnable
             main.removeCallbacks(autoHide)
-            try { context.applicationContext.getSystemService(WindowManager::class.java)?.removeViewImmediate(v) } catch (e: Exception) { }
-            owner?.stop()
+            val o = owner
+            val remove = Runnable {
+                try { app.getSystemService(WindowManager::class.java)?.removeViewImmediate(v) } catch (e: Exception) { }
+                o?.stop()
+            }
             view = null; owner = null; shownEnd = null
+            pendingRemove?.let { main.removeCallbacks(it); it.run() }
+            pendingRemove = null
+            val st = shownState
+            shownState = null
+            if (now || st == null) remove.run()
+            else {
+                st.value = false
+                pendingRemove = Runnable { remove.run(); pendingRemove = null }
+                main.postDelayed(pendingRemove!!, 300)
+            }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) run.run() else main.post(run)
     }

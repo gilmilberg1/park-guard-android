@@ -1,6 +1,8 @@
 package app.parkguard.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -112,7 +114,10 @@ fun floatTimer(m: FloatModel, now: Long): String = if (m.end) {
  * [live] turns on the ticking timer and the pulse; screenshots turn it off and pass [now].
  */
 @Composable
-fun FloatingCard(m: FloatModel, dark: Boolean, a: FloatActions, live: Boolean = true, now: Long = System.currentTimeMillis()) {
+fun FloatingCard(
+    m: FloatModel, dark: Boolean, a: FloatActions, live: Boolean = true, now: Long = System.currentTimeMillis(),
+    shown: Boolean = true, animateIn: Boolean = live,
+) {
     var clock by remember { mutableLongStateOf(now) }
     if (live) LaunchedEffect(Unit) { while (true) { clock = System.currentTimeMillis(); delay(1000) } }
 
@@ -130,20 +135,26 @@ fun FloatingCard(m: FloatModel, dark: Boolean, a: FloatActions, live: Boolean = 
     val glow = if (m.end) FAmber else FRed
 
     // Swipe the whole card up to put it away (the notification stays in the shade).
-    val lift = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val away = with(density) { 60.dp.toPx() }
+    val offScreen = with(density) { -280.dp.toPx() }
+    // It glides down from under the status bar like a regular notification, and back up when it leaves.
+    val lift = remember { Animatable(if (animateIn) offScreen else 0f) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(shown) {
+        if (shown) lift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 260f))
+        else lift.animateTo(offScreen, tween(240, easing = FastOutLinearInEasing))
+    }
 
     Column(
         Modifier
             .offset { IntOffset(0, lift.value.roundToInt()) }
-            .alpha((1f + lift.value / (away * 2f)).coerceIn(0f, 1f))
+            .alpha((1f - lift.value / offScreen * 0.6f).coerceIn(0f, 1f))
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { d -> scope.launch { lift.snapTo((lift.value + d).coerceAtMost(0f)) } },
                 onDragStopped = {
-                    if (lift.value < -away) { lift.animateTo(-away * 3f, tween(160)); a.dismiss() }
+                    if (lift.value < -away) { lift.animateTo(offScreen, tween(180, easing = FastOutLinearInEasing)); a.dismiss() }
                     else lift.animateTo(0f)
                 }
             )

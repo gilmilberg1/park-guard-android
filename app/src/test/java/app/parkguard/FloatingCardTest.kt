@@ -91,6 +91,42 @@ class FloatingCardTest {
     }
     @Test fun testMode() = phone(false, "test") { FloatingCard(leave.copy(test = true), false, FloatActions(), live = false, now = now) }
 
+    /** The way in: frames of the card gliding down from the top. */
+    @Test fun slideInFrames() {
+        compose.mainClock.autoAdvance = false
+        phoneFrames(false)
+    }
+
+    @Test fun slideInFramesDark() {
+        compose.mainClock.autoAdvance = false
+        phoneFrames(true)
+    }
+
+    private fun phoneFrames(dark: Boolean) {
+        compose.setContent {
+            ParkGuardTheme {
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                    if (dark) listOf(Color(0xFF232B3E), Color(0xFF0B0F18), Color(0xFF1A1426))
+                    else listOf(Color(0xFFDCE9F5), Color(0xFFF6F1EA), Color(0xFFE4EEF4))))) {
+                    Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 32.dp)) {
+                        FloatingCard(leave, dark, FloatActions(), live = false, now = now, animateIn = true)
+                    }
+                    // The status bar, drawn on top, as on the phone.
+                    Box(Modifier.fillMaxWidth().height(24.dp).background(if (dark) Color(0xFF0B0F18) else Color(0xFFDCE9F5))) {
+                        Text("17:42", style = TextStyle(fontFamily = Heebo, fontSize = 13.sp, color = if (dark) Color.White else Color(0xFF111111)),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 3.dp))
+                    }
+                }
+            }
+        }
+        var t = 0L
+        for (step in listOf(0L, 60L, 120L, 180L, 240L, 300L, 380L, 480L, 600L, 800L)) {
+            compose.mainClock.advanceTimeBy(step - t)
+            t = step
+            compose.onRoot().captureRoboImage("build/screenshots/92_slide_${if (dark) "dark" else "light"}_${"%03d".format(step)}.png")
+        }
+    }
+
     @Test fun timers() {
         assertEquals("0:16", floatTimer(leave, now))
         assertEquals("15:00", floatTimer(end, now))
