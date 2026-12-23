@@ -59,7 +59,7 @@ class NotifProposalsTest {
     val compose = createComposeRule()
 
     private val title = "נראה שיצאת מהחניה"
-    private val text = "פנגו פעילה מ-17:26. הטלפון התחבר עכשיו לרכב."
+    private val body = "פנגו פעילה מ-17:26. הטלפון התחבר עכשיו לרכב."
 
     private fun phoneTop(dark: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
@@ -109,7 +109,7 @@ class NotifProposalsTest {
             val ink = if (dark) 0xFFF1F3F5.toInt() else 0xFF15181C.toInt()
             val sub = if (dark) 0xFFB8BCC2.toInt() else 0xFF5F656C.toInt()
             v.findViewById<TextView>(R.id.title).apply { this.text = title; if (systemText) setTextColor(ink) }
-            v.findViewById<TextView>(R.id.text).apply { this.text = text; if (systemText) setTextColor(sub) }
+            v.findViewById<TextView>(R.id.text).apply { this.text = body; if (systemText) setTextColor(sub) }
             if (systemText) {
                 v.findViewById<TextView?>(R.id.btn_stopped)?.setTextColor(ink)
                 v.findViewById<TextView?>(R.id.btn_parked)?.setTextColor(ink)
