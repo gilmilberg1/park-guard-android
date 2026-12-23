@@ -73,6 +73,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
@@ -145,12 +150,34 @@ private fun DrawScope.drawYou(at: Offset, color: Color, rim: Color) {
     drawCircle(color, 6.dp.toPx(), at)
 }
 
+/** Where the map looks: a point in web-map units (0..1 across the world) and a zoom. */
+data class MapCamera(val nx: Double, val ny: Double, val zoom: Double)
+
+private fun nx(lng: Double) = (lng + 180.0) / 360.0
+private fun ny(lat: Double): Double {
+    val r = Math.toRadians(lat)
+    return (1.0 - ln(kotlin.math.tan(r) + 1.0 / cos(r)) / PI) / 2.0
+}
+private fun lngOf(x: Double) = x * 360.0 - 180.0
+private fun latOf(y: Double) = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(PI * (1 - 2 * y))))
+
+/** The camera that shows [center] with the alert circle about RING_DP across its radius. */
+private fun homeCamera(center: GeoPoint, radiusM: Int): MapCamera {
+    val metersPerDp = radiusM.coerceAtLeast(50) / RING_DP.toDouble()
+    val zf = log2(TileMath.EARTH * cos(Math.toRadians(center.lat)) / (256.0 * metersPerDp)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+    return MapCamera(nx(center.lng), ny(center.lat), zf)
+}
+
+private const val MIN_ZOOM = 11.0
+private const val MAX_ZOOM = 18.8
+
 /**
  * A real street map around the parking spot (or around you when there is no parking).
- * Only the few pictures the screen needs are loaded, and only while the screen is open.
+ * You can drag and pinch it; "back to the car" brings it home. Only the few map pieces
+ * the screen needs are loaded, and only while the screen is open.
  */
 @Composable
-private fun MapView(modifier: Modifier, s: MainState) {
+private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit, home: Int) {
     val p = Pg
     val center = if (s.active) s.pin ?: s.here else s.here ?: s.pin
     val measurer = rememberTextMeasurer()
@@ -166,60 +193,95 @@ private fun MapView(modifier: Modifier, s: MainState) {
     // Light look: the drawn map (MapLibre). null while it loads, false if it can't, and then the 1.4 tiles.
     var vector by remember { mutableStateOf<Boolean?>(null) }
     val useVector = still == null && !p.isDark && vector != false
+    // Where the user moved the map to; null = follow the parking spot (or you).
+    var moved by remember { mutableStateOf<MapCamera?>(null) }
+    LaunchedEffect(home) { moved = null; onMoved(false) }
 
     Box(modifier.onSizeChanged { size = it }) {
         if (center == null || size == IntSize.Zero) {
             Canvas(Modifier.fillMaxSize()) { drawRect(land) }
         } else {
-            // Pick the zoom so the alert circle is about RING_DP across its radius.
-            val metersPerDp = s.radiusM.coerceAtLeast(50) / RING_DP.toDouble()
-            val zf = log2(TileMath.EARTH * cos(Math.toRadians(center.lat)) / (256.0 * metersPerDp)).coerceIn(12.0, 18.4)
-            val z = floor(zf).toInt()
-            val tilePx = with(density) { (256.0 * 2.0.pow(zf - z)).dp.toPx() }.toDouble()
+            val cam = moved ?: homeCamera(center, s.radiusM)
+            val z = floor(cam.zoom).toInt()
+            val world = with(density) { (256.0 * 2.0.pow(cam.zoom)).dp.toPx() }.toDouble()
+            val tilePx = world / 2.0.pow(z)
             val w = size.width.toDouble()
             val h = size.height.toDouble()
             val ax = w / 2
             val ay = h * (if (s.active) 0.52 else 0.45)
-            val ox = TileMath.x(center.lng, z) * tilePx - ax
-            val oy = TileMath.y(center.lat, z) * tilePx - ay
+            val ox = cam.nx * world - ax
+            val oy = cam.ny * world - ay
             val x0 = floor(ox / tilePx).toInt()
             val x1 = floor((ox + w) / tilePx).toInt()
             val y0 = floor(oy / tilePx).toInt()
             val y1 = floor((oy + h) / tilePx).toInt()
+            fun screen(g: GeoPoint) = Offset((nx(g.lng) * world - ox).toFloat(), (ny(g.lat) * world - oy).toFloat())
+            val ringPx = s.pin?.let { (s.radiusM / (TileMath.EARTH * cos(Math.toRadians(it.lat)) / world)).toFloat() } ?: 0f
+
             if (useVector) {
                 Canvas(Modifier.fillMaxSize()) { drawRect(land) }
-                VectorMap(Modifier.fillMaxSize(), center, zf - 1, ay / h, size.height) { vector = it }
-            }
-            if (!useVector) LaunchedEffect(z, x0, x1, y0, y1) {
-                failed = 0
-                for (tx in x0..x1) for (ty in y0..y1) {
-                    val k = "$z-$tx-$ty"
-                    if (tiles.containsKey(k)) continue
-                    val hit = source.cached(z, tx, ty)
-                    if (hit != null) {
-                        tiles[k] = hit
-                        continue
+                VectorMap(
+                    Modifier.fillMaxSize(), GeoPoint(latOf(cam.ny), lngOf(cam.nx)), cam.zoom - 1, ay / h, size.height,
+                    follow = moved == null, home = home,
+                    onReady = { vector = it },
+                    onUserMove = { lat, lng, zoom ->
+                        moved = MapCamera(nx(lng), ny(lat), zoom + 1)
+                        onMoved(true)
+                    },
+                )
+            } else {
+                LaunchedEffect(z, x0, x1, y0, y1) {
+                    failed = 0
+                    val n = 2.0.pow(z).toInt()
+                    for (rx in x0..x1) for (ty in y0..y1) {
+                        if (ty < 0 || ty >= n) continue
+                        val tx = Math.floorMod(rx, n)
+                        val k = "$z-$tx-$ty"
+                        if (tiles.containsKey(k)) continue
+                        val hit = source.cached(z, tx, ty)
+                        if (hit != null) {
+                            tiles[k] = hit
+                            continue
+                        }
+                        launch { source.load(z, tx, ty)?.let { tiles[k] = it } ?: run { failed++ } }
                     }
-                    launch { source.load(z, tx, ty)?.let { tiles[k] = it } ?: run { failed++ } }
+                }
+                val maxTile = 2.0.pow(z).toInt()
+                Canvas(
+                    Modifier.fillMaxSize().pointerInput(still) {
+                        if (still != null) return@pointerInput
+                        // Drag to move, pinch to zoom (around the fingers).
+                        detectTransformGestures { centroid, pan, zoomBy, _ ->
+                            val c0 = moved ?: cam
+                            val w0 = with(density) { (256.0 * 2.0.pow(c0.zoom)).dp.toPx() }.toDouble()
+                            val z1 = (c0.zoom + log2(zoomBy.toDouble())).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                            val w1 = with(density) { (256.0 * 2.0.pow(z1)).dp.toPx() }.toDouble()
+                            val qx = c0.nx + (centroid.x - ax) / w0
+                            val qy = c0.ny + (centroid.y - ay) / w0
+                            moved = MapCamera(
+                                (qx - (centroid.x - ax) / w1 - pan.x / w1).coerceIn(0.0, 1.0),
+                                (qy - (centroid.y - ay) / w1 - pan.y / w1).coerceIn(0.0, 1.0),
+                                z1
+                            )
+                            onMoved(true)
+                        }
+                    }
+                ) {
+                    drawRect(land)
+                    val side = kotlin.math.ceil(tilePx).toInt() + 1
+                    if (still != null) drawImage(still, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
+                    else for (tx in x0..x1) for (ty in y0..y1) {
+                        if (ty < 0 || ty >= maxTile) continue
+                        val img = tiles["$z-${Math.floorMod(tx, maxTile)}-$ty"] ?: continue
+                        drawImage(
+                            img, dstOffset = IntOffset((tx * tilePx - ox).toInt(), (ty * tilePx - oy).toInt()),
+                            dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium, colorFilter = tint
+                        )
+                    }
                 }
             }
-            fun screen(g: GeoPoint) = Offset(
-                (TileMath.x(g.lng, z) * tilePx - ox).toFloat(),
-                (TileMath.y(g.lat, z) * tilePx - oy).toFloat()
-            )
-            val ringPx = (s.radiusM / (TileMath.metersPerTile(center.lat, z.toDouble()) / tilePx)).toFloat()
+            // The app's own marks, over either map.
             Canvas(Modifier.fillMaxSize()) {
-                if (!useVector) drawRect(land)
-                val side = kotlin.math.ceil(tilePx).toInt() + 1
-                if (useVector) Unit
-                else if (still != null) drawImage(still, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
-                else for (tx in x0..x1) for (ty in y0..y1) {
-                    val img = tiles["$z-$tx-$ty"] ?: continue
-                    drawImage(
-                        img, dstOffset = IntOffset((tx * tilePx - ox).toInt(), (ty * tilePx - oy).toInt()),
-                        dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium, colorFilter = tint
-                    )
-                }
                 if (s.active && s.pin != null) {
                     val pin = screen(s.pin)
                     drawCircle(p.Highlight.copy(alpha = 0.10f), ringPx, pin)
@@ -290,9 +352,13 @@ private fun MapSignal(icon: ImageVector, text: String, on: Boolean) {
 fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
     val p = Pg
     val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    Column(Modifier.fillMaxSize().background(p.Surface).verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(if (s.active) 420.dp else 300.dp)) {
-            MapView(Modifier.fillMaxSize(), s)
+    val mapH = if (s.active) 420.dp else 300.dp
+    var moved by remember { mutableStateOf(false) }
+    var home by remember { mutableIntStateOf(0) }
+    // The map stays put and takes the fingers; the sheet under it scrolls on its own.
+    Box(Modifier.fillMaxSize().background(p.Surface)) {
+        Box(Modifier.fillMaxWidth().height(mapH)) {
+            MapView(Modifier.fillMaxSize(), s, onMoved = { moved = it }, home = home)
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 FloatBox {
                     Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -304,6 +370,16 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
                 Spacer(Modifier.weight(1f))
                 FloatBox(Modifier.size(44.dp).clickable { a.settings() }, CircleShape) {
                     Icon(Icons.Outlined.Settings, "הגדרות", tint = p.Ink, modifier = Modifier.size(22.dp))
+                }
+            }
+            if (moved) {
+                FloatBox(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 74.dp).clickable { home++ }) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (s.active && s.pin != null) Icons.Rounded.DirectionsCar else Icons.Rounded.MyLocation, null,
+                            tint = p.Accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (s.active && s.pin != null) "חזרה לרכב" else "חזרה אליי", style = MaterialTheme.typography.titleSmall, color = p.Ink)
+                    }
                 }
             }
             if (s.active) {
@@ -321,9 +397,10 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
                     .clip(RoundedCornerShape(6.dp)).background(p.Surface.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp))
         }
         Column(
-            Modifier.offset(y = (-28).dp).fillMaxWidth()
+            Modifier.fillMaxSize().padding(top = mapH - 28.dp)
                 .shadow(14.dp, sheet, ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
-                .clip(sheet).background(p.Surface).navigationBarsPadding().padding(PagePadding).padding(bottom = 24.dp)
+                .clip(sheet).background(p.Surface).verticalScroll(rememberScrollState())
+                .navigationBarsPadding().padding(PagePadding).padding(bottom = 24.dp)
         ) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(p.Line))

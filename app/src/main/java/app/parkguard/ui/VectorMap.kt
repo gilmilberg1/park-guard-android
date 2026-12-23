@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -79,13 +80,19 @@ object VectorStyle {
 }
 
 /**
- * MapLibre's map under the app's own drawing. It only shows the map: no gestures,
- * and the camera follows [center], [zoom] (MapLibre's scale, one step below the
- * tile zoom) and [anchorY] (where the center sits, as a share of the height).
+ * MapLibre's map under the app's own drawing. Drag and pinch move it (no turning or
+ * tilting). While [follow] is on, the camera follows [center], [zoom] (MapLibre's scale,
+ * one step below the tile zoom) and [anchorY] (where the center sits, as a share of the
+ * height); a new [home] brings it back. Finger moves are reported through [onUserMove].
  * Calls [onReady] with false if the style can't be had, so the caller can fall back.
  */
 @Composable
-fun VectorMap(modifier: Modifier, center: GeoPoint, zoom: Double, anchorY: Double, heightPx: Int, onReady: (Boolean) -> Unit) {
+fun VectorMap(
+    modifier: Modifier, center: GeoPoint, zoom: Double, anchorY: Double, heightPx: Int,
+    follow: Boolean, home: Int,
+    onReady: (Boolean) -> Unit,
+    onUserMove: (lat: Double, lng: Double, zoom: Double) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var style by remember { mutableStateOf<String?>(null) }
@@ -99,7 +106,11 @@ fun VectorMap(modifier: Modifier, center: GeoPoint, zoom: Double, anchorY: Doubl
         MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
             onCreate(null)
             getMapAsync { m ->
-                m.uiSettings.setAllGesturesEnabled(false)
+                m.uiSettings.setAllGesturesEnabled(true)
+                m.uiSettings.isRotateGesturesEnabled = false
+                m.uiSettings.isTiltGesturesEnabled = false
+                m.setMinZoomPreference(10.0)
+                m.setMaxZoomPreference(17.8)
                 m.uiSettings.isLogoEnabled = false
                 m.uiSettings.isAttributionEnabled = false
                 m.uiSettings.isCompassEnabled = false
@@ -129,11 +140,22 @@ fun VectorMap(modifier: Modifier, center: GeoPoint, zoom: Double, anchorY: Doubl
     }
     val m = map
     val json = style
+    val report by rememberUpdatedState(onUserMove)
+    LaunchedEffect(m) {
+        val mm = m ?: return@LaunchedEffect
+        var byUser = false
+        mm.addOnCameraMoveStartedListener { reason -> byUser = reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE }
+        mm.addOnCameraMoveListener {
+            if (byUser) mm.cameraPosition.target?.let { t -> report(t.latitude, t.longitude, mm.cameraPosition.zoom) }
+        }
+        mm.addOnCameraIdleListener { byUser = false }
+    }
     LaunchedEffect(m, json) {
         if (m != null && json != null) m.setStyle(Style.Builder().fromJson(json)) { onReady(true) }
     }
-    LaunchedEffect(m, center, zoom, anchorY, heightPx) {
+    LaunchedEffect(m, if (follow) center else null, if (follow) zoom else null, anchorY, heightPx, home) {
         val mm = m ?: return@LaunchedEffect
+        if (!follow) return@LaunchedEffect
         val h = heightPx.toDouble()
         if (h <= 0) return@LaunchedEffect
         // Padding moves the center to the same spot the app's drawing uses.
