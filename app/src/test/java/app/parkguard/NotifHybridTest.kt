@@ -140,11 +140,11 @@ class NotifHybridTest {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("נסעת, ופנגו עדיין דולקת", style = t(17, FontWeight.Bold, ink))
+                    Text("פנגו עדיין דולקת", style = t(18, FontWeight.Bold, ink), maxLines = 1)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Bluetooth, null, tint = sub, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("התחברת לרכב לפני רגע", style = t(12, c = sub))
+                        Text("נסעת · התחברת לרכב", style = t(12, c = sub), maxLines = 1)
                     }
                 }
                 Text("0:16", style = t(46, FontWeight.Light, timer))
