@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // Raise versionCode on every release so updates install over the old version.
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "1.9"
         // Only phone chips (the map library is native code); keeps the download smaller.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
