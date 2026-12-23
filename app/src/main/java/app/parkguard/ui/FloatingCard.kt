@@ -166,11 +166,8 @@ fun FloatingCard(m: FloatModel, dark: Boolean, a: FloatActions, live: Boolean = 
             Badge(if (m.test) Icons.Rounded.Science else if (m.end) Icons.Rounded.HourglassBottom else Icons.Rounded.DirectionsCar, badge, live)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                val title = when {
-                    m.end -> "החניה עומדת להיגמר"
-                    else -> "פנגו עדיין דולקת"
-                }
-                Text((if (m.test) "בדיקה: " else "") + title, style = t(18, FontWeight.Bold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val title = if (m.end) "החניה נגמרת" else "פנגו עדיין דולקת"
+                Text(title, style = t(18, FontWeight.Bold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!m.end && !m.test) {
                         val icon = if (m.reason.contains("רכב")) Icons.Rounded.Bluetooth else Icons.Rounded.NearMe
@@ -203,7 +200,7 @@ fun FloatingCard(m: FloatModel, dark: Boolean, a: FloatActions, live: Boolean = 
 }
 
 private fun subtitle(m: FloatModel): String {
-    if (m.test) return "כך זה ייראה. שום דבר לא משתנה בחניה."
+    if (m.test) return "בדיקה · שום דבר לא משתנה בחניה"
     if (m.end) return "אם צריך עוד זמן, אפשר להאריך בפנגו"
     val r = m.reason.trim().removeSuffix(".")
         .replace("הטלפון התחבר עכשיו לרכב", "נסעת · התחברת לרכב")

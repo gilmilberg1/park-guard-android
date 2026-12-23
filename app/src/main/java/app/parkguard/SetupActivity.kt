@@ -82,7 +82,7 @@ class SetupActivity : AppCompatActivity() {
         val overlayOn = FloatingAlert.allowed(this)
         list.add(SetupStep(Icons.Rounded.PictureInPicture, "חלון צף מעל אפליקציות",
             when {
-                !overlayOn -> "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח: Park Guard, הפעל."
+                !overlayOn -> "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח מפעילים את האפליקציה."
                 xiaomi -> "עוד צעד בשיאומי: הרשאות אחרות, \"הצגת חלונות קופצים בזמן ריצה ברקע\", אפשר."
                 else -> "מופעל"
             },

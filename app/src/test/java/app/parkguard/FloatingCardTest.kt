@@ -50,7 +50,8 @@ class FloatingCardTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val now = 1_766_500_920_000L // 17:42 in the screenshots' time zone does not matter: times come from the model
+    init { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Jerusalem")) }
+    private val now = 1_798_040_520_000L // Dec 23, 17:42 in Israel
     private val start = now - 16 * 60_000L
     private val leave = FloatModel(end = false, test = false, reason = "הטלפון התחבר עכשיו לרכב.", startTime = start, endTime = start + 94 * 60_000L)
     private val end = FloatModel(end = true, test = false, reason = "", startTime = now - 79 * 60_000L, endTime = now + 15 * 60_000L)

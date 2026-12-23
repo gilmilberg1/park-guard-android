@@ -253,7 +253,7 @@ class ScreenshotTest {
                 SetupStep(Icons.Rounded.BatteryChargingFull, "סוללה ללא הגבלות", "כדי לעבוד ברקע", true),
                 SetupStep(Icons.Rounded.RestartAlt, "הפעלה אוטומטית", "הגדרה של שיאומי", false, confirm = {}),
                 SetupStep(Icons.Rounded.ScreenLockPortrait, "התראה על מסך הנעילה", "מסך מלא כמו שעון מעורר", true),
-                SetupStep(Icons.Rounded.PictureInPicture, "חלון צף מעל אפליקציות", "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח: Park Guard, הפעל.", false),
+                SetupStep(Icons.Rounded.PictureInPicture, "חלון צף מעל אפליקציות", "כדי שההתראה תקפוץ בחלון של האפליקציה. במסך שייפתח מפעילים את האפליקציה.", false),
             ), onTest = {}, onDone = {}
         )
     }
