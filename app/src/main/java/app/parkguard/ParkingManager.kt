@@ -31,6 +31,7 @@ object ParkingManager {
         }
         p.sp.edit()
             .putLong("endTime", 0L)
+            .putBoolean("endManual", false)
             .putLong("stopAt", 0L)
             .putBoolean("active", true)
             .putLong("startTime", System.currentTimeMillis())
@@ -47,11 +48,14 @@ object ParkingManager {
     }
 
     /** Pango said when it will end the parking by itself. */
-    fun setEndTime(context: Context, t: Long) {
+    /** manual: the user typed it. Pango's own time always wins over a typed one. */
+    fun setEndTime(context: Context, t: Long, manual: Boolean = false) {
         val c = context.applicationContext
         val p = Prefs(c)
-        if (!p.active || t <= 0L || t == p.endTime) return
+        if (!p.active || t <= 0L || (t == p.endTime && manual == p.endManual)) return
+        if (t > p.endTime) Alerts.cancelEnd(c) // extended: the old "ends soon" no longer holds
         p.endTime = t
+        p.endManual = manual
         EndAlarm.schedule(c)
         Alerts.showOngoing(c)
     }

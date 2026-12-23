@@ -24,4 +24,17 @@ object TestAlert {
         else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
         Toast.makeText(c, "ההתראה תקפוץ בעוד 10 שניות. אפשר לנעול את המסך.", Toast.LENGTH_LONG).show()
     }
+
+    /** The end-of-parking alert in 5 seconds, marked as a test. */
+    fun scheduleEnd(c: Context) {
+        if (!Perms.notifications(c)) {
+            Toast.makeText(c, "צריך קודם לאשר התראות בהגדרה הראשונה", Toast.LENGTH_LONG).show()
+            return
+        }
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        val pi = PendingIntent.getBroadcast(c, 51, Intent(c, TestEndReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 5_000L, pi)
+        Toast.makeText(c, "ההתראה תקפוץ בעוד כמה שניות.", Toast.LENGTH_LONG).show()
+    }
 }

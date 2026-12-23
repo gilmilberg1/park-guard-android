@@ -172,6 +172,40 @@ class ScreenshotTest {
         MainScreen(mapIdle.copy(carName = CarName.tidy("Car Multimedia0000000000"), locReady = true), MainActions())
     }
 
+    // 1.7: the "parking ends soon" alert, and typing an end time when Pango showed none.
+    @Test fun endNotification() = shot("80_end_notification") {
+        val (title, text) = Alerts.endSoonTexts(15, "20:00", manual = false, test = false)
+        Column(Modifier.fillMaxSize().background(Color(0xFF1B2228)).padding(12.dp)) {
+            for (dark in listOf(true, false)) {
+                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(24.dp))
+                    .background(if (dark) Color(0xFF2B3238) else Color(0xFFF2F4F6)).padding(16.dp)) {
+                    AndroidView(factory = { ctx ->
+                        val v = LayoutInflater.from(ctx).inflate(R.layout.notif_end, FrameLayout(ctx), false)
+                        v.findViewById<TextView>(R.id.title).apply { this.text = title; setTextColor(if (dark) 0xFFE8EEF0.toInt() else 0xFF14243B.toInt()) }
+                        v.findViewById<TextView>(R.id.text).apply { this.text = text; setTextColor(if (dark) 0xFF94A0A6.toInt() else 0xFF5A6676.toInt()) }
+                        v.findViewById<TextView>(R.id.btn_ok).setTextColor(if (dark) 0xFFE8EEF0.toInt() else 0xFF14243B.toInt())
+                        v
+                    }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+    @Test fun noEndDark() = mapShot("81_no_end_dark", DarkPalette) { MainScreen(mapActive.copy(endTime = null, fraction = 0f), MainActions()) }
+    @Test fun manualEndDark() = mapShot("82_manual_end_dark", DarkPalette) { MainScreen(mapActive.copy(endTime = "19:30", endManual = true), MainActions()) }
+    @Test fun noEndLight() {
+        val f = java.io.File("build/mapshots/bright_active.png")
+        if (!f.exists()) return
+        val img = BitmapFactory.decodeFile(f.path).asImageBitmap()
+        compose.setContent {
+            ParkGuardTheme(MapPalette) {
+                CompositionLocalProvider(LocalMapImage provides img) { MainScreen(mapActive.copy(endTime = null, fraction = 0f), MainActions()) }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/83_no_end_light.png")
+    }
+    @Test fun settingsEndLight() = shot("84_settings_end_light", tall = true, palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
         MainScreen(mapActive.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())

@@ -134,6 +134,7 @@ data class SettingsState(
     val carName: String?, val distance: Int, val repeatMinutes: Int, val maxRepeats: Int,
     val version: String, val active: Boolean,
     val themeMode: String = "system",
+    val endWarnMinutes: Int = 15,
 )
 
 class SettingsActions(
@@ -142,6 +143,8 @@ class SettingsActions(
     val sound: () -> Unit = {}, val learn: () -> Unit = {}, val setup: () -> Unit = {},
     val testLeave: () -> Unit = {}, val back: () -> Unit = {},
     val setTheme: (String) -> Unit = {},
+    val testEnd: () -> Unit = {},
+    val chooseEndWarn: () -> Unit = {},
 )
 
 @Composable
@@ -169,7 +172,13 @@ fun SettingsScreen(s: SettingsState, a: SettingsActions) {
             Divider()
             ValueRow("מרחק להתראה", "${s.distance} מטר", a.chooseDistance)
         }
-        SectionTitle("ההתראה")
+        SectionTitle("לפני שהחניה נגמרת")
+        Panel(padding = 14.dp) {
+            ValueRow("להתריע", if (s.endWarnMinutes == 0) "כבוי" else "${s.endWarnMinutes} דקות לפני", a.chooseEndWarn)
+            Divider()
+            NavRow(Icons.Rounded.Science, "בדיקת התראת סוף חניה", "קופצת בעוד כמה שניות", a.testEnd)
+        }
+        SectionTitle("ההתראה כשיצאת")
         Panel(padding = 14.dp) {
             ValueRow("לחזור על ההתראה כל", "${s.repeatMinutes} דקות", a.chooseRepeat)
             Divider()

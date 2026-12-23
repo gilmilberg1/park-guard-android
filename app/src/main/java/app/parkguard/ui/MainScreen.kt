@@ -63,6 +63,8 @@ data class MainState(
     val elapsed: String = "0:00",
     val startTime: String = "",
     val endTime: String? = null,
+    /** The end time was typed by the user, not read from Pango. */
+    val endManual: Boolean = false,
     val fraction: Float = 0f,
     val fromPango: Boolean = true,
     val btValue: String = "",
@@ -103,6 +105,8 @@ class MainActions(
     val setup: () -> Unit = {},
     val testAlert: () -> Unit = {},
     val learn: () -> Unit = {},
+    /** Lets the user type the end time when Pango didn't show one. */
+    val setEnd: () -> Unit = {},
 )
 
 /** The main screen: the map of where you parked, with everything else on a sheet over it. */

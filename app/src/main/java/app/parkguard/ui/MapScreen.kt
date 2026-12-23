@@ -346,9 +346,23 @@ private fun ColumnScope.MapActive(s: MainState, a: MainActions) {
             Chip("חונה עכשיו")
             Text(s.elapsed, fontFamily = Heebo, fontWeight = FontWeight.Light, fontSize = 72.sp, lineHeight = 78.sp, color = p.Timer)
         }
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 14.dp)) {
-            Text(s.endTime?.let { "עד $it" } ?: "ללא שעת סיום", style = MaterialTheme.typography.titleLarge, color = p.Ink)
-            Text("פנגו תסיים לבד", style = MaterialTheme.typography.bodySmall, color = p.Sub)
+        // Pango's end time; if Pango showed none, a tap lets you type one, so the "ends soon" alert can work.
+        val canSet = s.endTime == null || s.endManual
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.padding(bottom = 14.dp).clip(RoundedCornerShape(14.dp))
+                .then(if (canSet) Modifier.clickable { a.setEnd() } else Modifier).padding(4.dp)
+        ) {
+            Text(s.endTime?.let { "עד $it" } ?: "קבע שעת סיום", style = MaterialTheme.typography.titleLarge,
+                color = if (s.endTime == null) p.Accent else p.Ink)
+            Text(
+                when {
+                    s.endTime == null -> "כדי שאתריע לפני הסוף"
+                    s.endManual -> "קבעת · לחץ לשינוי"
+                    else -> "פנגו תסיים לבד"
+                },
+                style = MaterialTheme.typography.bodySmall, color = p.Sub
+            )
         }
     }
     Gap(6.dp)

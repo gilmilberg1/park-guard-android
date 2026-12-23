@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
             setup = { startActivity(Intent(this, SetupActivity::class.java)) },
             testAlert = { TestAlert.schedule(this) },
             learn = { startActivity(Intent(this, LearnActivity::class.java)) },
+            setEnd = { pickEndTime() },
         )
         setContent {
             tick.intValue // re-read state on every tick or change
@@ -75,6 +76,24 @@ class MainActivity : AppCompatActivity() {
         prefs.sp.unregisterOnSharedPreferenceChangeListener(listener)
         handler.removeCallbacks(ticker)
         super.onPause()
+    }
+
+    /** Asks when the parking ends (when Pango showed no end time), for the "ends soon" alert. */
+    private fun pickEndTime() {
+        val now = java.util.Calendar.getInstance()
+        val start = if (prefs.endTime > System.currentTimeMillis()) java.util.Calendar.getInstance().apply { timeInMillis = prefs.endTime }
+        else (now.clone() as java.util.Calendar).apply { add(java.util.Calendar.HOUR_OF_DAY, 1) }
+        android.app.TimePickerDialog(this, { _, h, m ->
+            val t = (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.HOUR_OF_DAY, h); set(java.util.Calendar.MINUTE, m)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }.timeInMillis
+            ParkingManager.setEndTime(this, t, manual = true)
+            tick.intValue++
+        }, start.get(java.util.Calendar.HOUR_OF_DAY), start.get(java.util.Calendar.MINUTE), true).apply {
+            setTitle("מתי החניה נגמרת?")
+        }.show()
     }
 
     /** Reads the phone's last known place (no GPS of its own, so no extra battery) for the map and the distance. */
@@ -184,6 +203,7 @@ class MainActivity : AppCompatActivity() {
                 elapsed = "%d:%02d".format(min / 60, min % 60),
                 startTime = Alerts.time(p.startTime),
                 endTime = if (p.endTime > 0) Alerts.time(p.endTime) else null,
+                endManual = p.endManual,
                 fraction = frac,
                 fromPango = p.source == "pango",
                 btValue = bt, btOn = p.sigBt && Perms.bt(c),

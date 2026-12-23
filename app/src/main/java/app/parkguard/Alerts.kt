@@ -20,8 +20,11 @@ import java.util.Locale
 object Alerts {
     private const val CH_ONGOING = "parking_ongoing"
     private const val CH_ALERT = "parking_alert_v1"
+    private const val CH_END = "parking_end_v1"
     const val ID_ONGOING = 1
     const val ID_ALERT = 2
+    const val ID_END = 3
+    const val AMBER = 0xFFFFB84D.toInt()
     const val MINT = 0xFF5EEAD4.toInt()
     const val RED = 0xFFFF5C5C.toInt()
 
@@ -49,8 +52,15 @@ object Alerts {
                     .build()
             )
         }
+        val end = NotificationChannel(CH_END, "התראה: החניה עומדת להיגמר", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "כמה דקות לפני שהחניה בפנגו נגמרת, כדי שתספיק להאריך"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 400, 200, 400)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
         nm.createNotificationChannel(ongoing)
         nm.createNotificationChannel(alert)
+        nm.createNotificationChannel(end)
     }
 
     fun time(t: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t))
@@ -77,7 +87,8 @@ object Alerts {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
-        val text = if (p.endTime > 0) "פנגו תסיים לבד ב-${time(p.endTime)}. אזכיר לך לעצור כשתצא."
+        val text = if (p.endTime > 0 && p.endManual) "קבעת שהחניה מסתיימת ב-${time(p.endTime)}. אזכיר לך לפני הסוף וכשתצא."
+        else if (p.endTime > 0) "פנגו תסיים לבד ב-${time(p.endTime)}. אזכיר לך לפני הסוף וכשתצא."
         else "אזכיר לך לעצור כשתצא מהחניה."
         val n = NotificationCompat.Builder(c, CH_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_shield)
@@ -153,10 +164,53 @@ object Alerts {
 
     fun cancelAlert(c: Context) = NotificationManagerCompat.from(c).cancel(ID_ALERT)
 
+    fun cancelEnd(c: Context) = NotificationManagerCompat.from(c).cancel(ID_END)
+
     fun cancelAll(c: Context) {
         val nm = NotificationManagerCompat.from(c)
         nm.cancel(ID_ALERT)
         nm.cancel(ID_ONGOING)
+        nm.cancel(ID_END)
+    }
+
+    /** "Parking ends in N minutes": a nudge to extend it in Pango if needed. */
+    fun endSoonTexts(minutesLeft: Int, end: String, manual: Boolean, test: Boolean): Pair<String, String> {
+        val title = (if (test) "בדיקה: " else "") + "החניה נגמרת בעוד $minutesLeft דקות"
+        val text = if (manual) "קבעת שהחניה מסתיימת ב-$end. אם צריך להאריך, פתח את פנגו."
+        else "פנגו תסיים את החניה ב-$end. אם צריך להאריך, פתח את פנגו."
+        return title to text
+    }
+
+    @Suppress("MissingPermission")
+    fun showEndSoon(c: Context, test: Boolean = false) {
+        ensureChannels(c)
+        if (!canNotify(c)) return
+        val p = Prefs(c)
+        val end = if (test) System.currentTimeMillis() + p.endWarnMinutes.coerceAtLeast(5) * 60_000L else p.endTime
+        val left = ((end - System.currentTimeMillis() + 59_000L) / 60_000L).toInt().coerceAtLeast(1)
+        val (title, text) = endSoonTexts(left, time(end), p.endManual && !test, test)
+        fun views() = RemoteViews(c.packageName, R.layout.notif_end).apply {
+            setTextViewText(R.id.title, title)
+            setTextViewText(R.id.text, text)
+            setOnClickPendingIntent(R.id.btn_open, openPangoIntent(c))
+            setOnClickPendingIntent(R.id.btn_ok, action(c, ActionReceiver.END_OK, 25))
+        }
+        val n = NotificationCompat.Builder(c, CH_END)
+            .setSmallIcon(R.drawable.ic_stat_shield)
+            .setColor(AMBER)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(views())
+            .setCustomHeadsUpContentView(views())
+            .setCustomBigContentView(views())
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(mainIntent(c))
+            .build()
+        try { NotificationManagerCompat.from(c).notify(ID_END, n) } catch (e: SecurityException) { }
     }
 }
 
@@ -191,21 +245,40 @@ object EndAlarm {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun schedule(c: Context) {
-        val p = Prefs(c)
-        if (!p.active || p.endTime <= 0L) return
-        val am = c.getSystemService(AlarmManager::class.java) ?: return
-        val at = p.endTime + 60_000L
+    private fun warnPi(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 32, Intent(c, EndWarnReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    private fun set(am: AlarmManager, at: Long, pi: PendingIntent) {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         try {
-            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } catch (e: SecurityException) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c))
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    /** Sets both alarms for the current end time: the warning before it, and (Pango's time only) the clear after it. */
+    fun schedule(c: Context) {
+        val p = Prefs(c)
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        am.cancel(warnPi(c))
+        if (!p.active || p.endTime <= 0L) return
+        if (!p.endManual) set(am, p.endTime + 60_000L, pi(c))
+        else am.cancel(pi(c))
+        val now = System.currentTimeMillis()
+        if (p.endWarnMinutes > 0 && p.endTime > now) {
+            val at = p.endTime - p.endWarnMinutes * 60_000L
+            // Already inside the warning window (e.g. a short parking): warn in a moment.
+            set(am, maxOf(at, now + 5_000L), warnPi(c))
         }
     }
 
     fun cancel(c: Context) {
-        c.getSystemService(AlarmManager::class.java)?.cancel(pi(c))
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        am.cancel(pi(c))
+        am.cancel(warnPi(c))
     }
 }

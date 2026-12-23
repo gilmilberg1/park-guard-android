@@ -40,6 +40,18 @@ class SettingsActivity : AppCompatActivity() {
             learn = { startActivity(Intent(this, LearnActivity::class.java)) },
             setup = { startActivity(Intent(this, SetupActivity::class.java)) },
             testLeave = { TestAlert.schedule(this) },
+            testEnd = { TestAlert.scheduleEnd(this) },
+            chooseEndWarn = {
+                val options = listOf(0, 5, 10, 15, 30)
+                AlertDialog.Builder(this)
+                    .setTitle("להתריע לפני שהחניה נגמרת")
+                    .setItems(options.map { if (it == 0) "לא להתריע" else "$it דקות לפני" }.toTypedArray()) { _, i ->
+                        prefs.endWarnMinutes = options[i]
+                        EndAlarm.schedule(this)
+                        tick.intValue++
+                    }
+                    .show()
+            },
             back = { finish() },
             setTheme = { prefs.themeMode = it; tick.intValue++ },
         )
@@ -61,6 +73,7 @@ class SettingsActivity : AppCompatActivity() {
         version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" },
         active = prefs.active,
         themeMode = prefs.themeMode,
+        endWarnMinutes = prefs.endWarnMinutes,
     )
 
     private fun choose(title: String, options: List<Int>, suffix: String, onPick: (Int) -> Unit) {

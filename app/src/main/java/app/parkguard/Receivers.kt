@@ -66,6 +66,7 @@ class ActionReceiver : BroadcastReceiver() {
             STOPPED -> ParkingManager.stopParking(context, "manual")
             STILL_PARKED -> ParkingManager.stillParked(context)
             TEST_DISMISS -> Alerts.cancelAlert(context)
+            END_OK -> Alerts.cancelEnd(context)
         }
     }
 
@@ -73,6 +74,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val STOPPED = "app.parkguard.STOPPED"
         const val STILL_PARKED = "app.parkguard.STILL_PARKED"
         const val TEST_DISMISS = "app.parkguard.TEST_DISMISS"
+        const val END_OK = "app.parkguard.END_OK"
     }
 }
 
@@ -93,10 +95,24 @@ class ReminderReceiver : BroadcastReceiver() {
 class EndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Prefs(context)
-        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+        if (p.active && !p.endManual && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
             ParkingManager.stopParking(context, "auto")
         }
     }
+}
+
+/** A few minutes before the parking ends: a nudge to extend it in Pango if needed. */
+class EndWarnReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val p = Prefs(context)
+        val now = System.currentTimeMillis()
+        if (p.active && p.endWarnMinutes > 0 && p.endTime > now) Alerts.showEndSoon(context)
+    }
+}
+
+/** The "test end-of-parking alert" button in settings. */
+class TestEndReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Alerts.showEndSoon(context, test = true)
 }
 
 /** After a reboot or an update, put the signals back if parking is still active. */
@@ -104,7 +120,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Prefs(context)
         p.migrate()
-        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+        if (p.active && !p.endManual && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
             ParkingManager.stopParking(context, "auto")
             return
         }

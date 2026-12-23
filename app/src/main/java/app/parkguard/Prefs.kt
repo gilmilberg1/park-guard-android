@@ -49,6 +49,14 @@ class Prefs(context: Context) {
     var endTime: Long
         get() = sp.getLong("endTime", 0L)
         set(v) = sp.edit().putLong("endTime", v).apply()
+    /** True when the user typed the end time (Pango didn't show one); then the app never ends the parking by itself. */
+    var endManual: Boolean
+        get() = sp.getBoolean("endManual", false)
+        set(v) = sp.edit().putBoolean("endManual", v).apply()
+    /** How many minutes before the end to warn; 0 = off. */
+    var endWarnMinutes: Int
+        get() = sp.getInt("endWarnMinutes", 15)
+        set(v) = sp.edit().putInt("endWarnMinutes", v).apply()
     /** Last stop that came from Pango's screen, kept briefly in case it was a false reading. */
     var stopAt: Long
         get() = sp.getLong("stopAt", 0L)
