@@ -24,6 +24,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.parkguard.ui.AlertActions
@@ -205,6 +211,22 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/83_no_end_light.png")
     }
     @Test fun settingsEndLight() = shot("84_settings_end_light", tall = true, palette = MapPalette) { SettingsScreen(settingsState("light"), SettingsActions()) }
+
+    // 1.7: the map moves with a finger, and "back to the car" brings it home.
+    @Test fun dragMapThenBack() {
+        compose.setContent {
+            ParkGuardTheme(DarkPalette) { CompositionLocalProvider(LocalTiles provides TestTiles()) { MainScreen(mapActive, MainActions()) } }
+        }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("חזרה לרכב").assertCountEquals(0)
+        compose.onRoot().performTouchInput { swipe(Offset(500f, 500f), Offset(250f, 650f), 300) }
+        compose.waitForIdle()
+        compose.onNodeWithText("חזרה לרכב").assertExists()
+        compose.onRoot().captureRoboImage("build/screenshots/85_map_moved_dark.png")
+        compose.onNodeWithText("חזרה לרכב").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("חזרה לרכב").assertCountEquals(0)
+    }
 
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
