@@ -27,6 +27,9 @@ class PangoAccessibilityService : AccessibilityService() {
     // because Pango can show its start screen briefly while it loads an active parking.
     private var stopSeenAt = 0L
     private var lastStopScan = 0L
+    // Pango offered to start a parking later (free now). If it says "הופעלה" right after that, it means the later one.
+    private var offerStart = 0L
+    private var offerAt = 0L
     private val confirmStop = Runnable { scanNow() }
 
     private val btReceiver = object : BroadcastReceiver() {
@@ -49,9 +52,11 @@ class PangoAccessibilityService : AccessibilityService() {
         } catch (e: Exception) { }
         val p = Prefs(this)
         p.migrate()
-        if (p.active) {
+        ParkingManager.settle(this)
+        if (p.tracking) {
             Signals.register(this)
             EndAlarm.schedule(this)
+            StartAlarm.schedule(this)
         }
     }
 
@@ -84,6 +89,8 @@ class PangoAccessibilityService : AccessibilityService() {
         if (p.learnMode && signature != lastSignature) {
             val r = when (result) {
                 Matcher.Result.ACTIVE -> "active"
+                Matcher.Result.SCHEDULED -> "scheduled"
+                Matcher.Result.OFFER -> "offer"
                 Matcher.Result.STOPPED -> "stopped"
                 Matcher.Result.NONE -> "none"
             }
@@ -92,22 +99,46 @@ class PangoAccessibilityService : AccessibilityService() {
         lastSignature = signature
 
         val now = System.currentTimeMillis()
+        ParkingManager.settle(this, now)
+        val offered = offerStart > now && now - offerAt < OFFER_MS
         when (result) {
+            Matcher.Result.SCHEDULED -> {
+                stopSeenAt = 0L
+                offerStart = 0L
+                handler.removeCallbacks(confirmStop)
+                val start = Matcher.parseScheduledStart(texts, now)
+                if (start > 0) ParkingManager.schedule(this, start, Matcher.parseEndAfter(texts, start), now)
+            }
+            Matcher.Result.OFFER -> {
+                stopSeenAt = 0L
+                handler.removeCallbacks(confirmStop)
+                offerStart = Matcher.parseOfferStart(texts, now)
+                offerAt = now
+            }
             Matcher.Result.ACTIVE -> {
                 stopSeenAt = 0L
                 handler.removeCallbacks(confirmStop)
+                val running = Matcher.hasEndButton(texts)
+                if (!running && offered && !p.active) {
+                    ParkingManager.schedule(this, offerStart, Matcher.parseEndAfter(texts, offerStart), now)
+                    return
+                }
+                // Waiting for its start, and nothing here shows a parking that already runs.
+                if (!running && p.scheduled) return
                 if (!p.active) ParkingManager.startParking(this, "pango")
                 val end = Matcher.parseEndTime(texts, now)
                 if (end > 0) ParkingManager.setEndTime(this, end)
             }
-            Matcher.Result.STOPPED -> if (p.active) {
+            Matcher.Result.STOPPED -> if (p.tracking || offered) {
                 if (Matcher.isStrongEnd(word)) {
+                    offerStart = 0L
                     ParkingManager.stopParking(this, "pango")
                 } else {
                     if (stopSeenAt == 0L || now - lastStopScan > STOP_GAP_MS) stopSeenAt = now
                     lastStopScan = now
                     if (now - stopSeenAt >= STOP_HOLD_MS) {
                         stopSeenAt = 0L
+                        offerStart = 0L
                         ParkingManager.stopParking(this, "pango")
                     } else {
                         handler.removeCallbacks(confirmStop)
@@ -132,6 +163,7 @@ class PangoAccessibilityService : AccessibilityService() {
     companion object {
         private const val STOP_HOLD_MS = 2500L
         private const val STOP_GAP_MS = 5000L
+        private const val OFFER_MS = 120_000L
 
         fun isEnabled(c: Context): Boolean {
             val me = ComponentName(c, PangoAccessibilityService::class.java)

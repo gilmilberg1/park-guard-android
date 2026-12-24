@@ -15,16 +15,17 @@ class ParkingTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val p = Prefs(this)
-        if (p.active) ParkingManager.stopParking(this, "manual")
+        if (p.tracking) ParkingManager.stopParking(this, "manual")
         else ParkingManager.startParking(this, "manual")
         update()
     }
 
     private fun update() {
         val tile = qsTile ?: return
-        val active = Prefs(this).active
+        val p = Prefs(this)
+        val active = p.tracking
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (active) "חניה פעילה" else "התחלתי חניה"
+        tile.label = if (p.scheduled) "חניה מתוזמנת" else if (active) "חניה פעילה" else "התחלתי חניה"
         tile.updateTile()
     }
 

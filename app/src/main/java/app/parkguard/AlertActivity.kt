@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import app.parkguard.ui.AlertActions
 import app.parkguard.ui.AlertScreen
@@ -18,10 +19,14 @@ import app.parkguard.ui.ParkGuardTheme
 class AlertActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private val test = mutableStateOf(false)
+    /** Bumped when the parking changes under the open alert (a scheduled one began). */
+    private val tick = mutableIntStateOf(0)
 
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         // Close once the alert has been handled anywhere (notification, app, or Pango seen stopped).
-        if (!test.value && (key == "alerting" || key == "active") && (!prefs.active || !prefs.alerting)) finish()
+        if (!test.value && (key == "alerting" || key == "active" || key == "scheduled")) {
+            if (!prefs.tracking || !prefs.alerting) finish() else tick.intValue++
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +53,7 @@ class AlertActivity : AppCompatActivity() {
             },
         )
         setContent {
+            tick.intValue
             ParkGuardTheme { AlertScreen(state(test.value), actions) }
         }
     }
@@ -60,7 +66,7 @@ class AlertActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!test.value && (!prefs.active || !prefs.alerting)) { finish(); return }
+        if (!test.value && (!prefs.tracking || !prefs.alerting)) { finish(); return }
         prefs.sp.registerOnSharedPreferenceChangeListener(listener)
     }
 
@@ -77,7 +83,7 @@ class AlertActivity : AppCompatActivity() {
         ) else AlertState(
             clock = Alerts.time(now), since = Alerts.time(prefs.startTime),
             endTime = if (prefs.endTime > 0) Alerts.time(prefs.endTime) else null,
-            reason = prefs.alertReason, repeatMinutes = prefs.repeatMinutes
+            reason = prefs.alertReason, repeatMinutes = prefs.repeatMinutes, scheduled = prefs.scheduled
         )
     }
 

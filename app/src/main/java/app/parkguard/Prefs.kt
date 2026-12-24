@@ -17,6 +17,18 @@ class Prefs(context: Context) {
     var startTime: Long
         get() = sp.getLong("startTime", 0L)
         set(v) = sp.edit().putLong("startTime", v).apply()
+    /** A parking that Pango will start by itself at [startTime]; nothing is paid yet. Never true together with [active]. */
+    val scheduled: Boolean
+        get() = sp.getBoolean("scheduled", false)
+    /** There is a parking to watch: running, or waiting to start. */
+    val tracking: Boolean
+        get() = active || scheduled
+    /** When the app began watching this parking (for a scheduled one, before its start time). */
+    val since: Long
+        get() = sp.getLong("since", 0L).takeIf { it > 0L } ?: startTime
+    /** The user seems to have left before the scheduled start, and hasn't said otherwise. */
+    val leftBefore: Boolean
+        get() = sp.getBoolean("leftBefore", false)
     /** "pango" = detected from Pango's screen, "manual" = the user marked it. */
     var source: String
         get() = sp.getString("source", "pango") ?: "pango"

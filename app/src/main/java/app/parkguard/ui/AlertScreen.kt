@@ -42,6 +42,8 @@ data class AlertState(
     val reason: String,
     val repeatMinutes: Int,
     val test: Boolean = false,
+    /** The parking hasn't started yet: the thing to do is cancel it. [since] is then its start time. */
+    val scheduled: Boolean = false,
     /** Screenshots can't animate; they pass a fixed phase. */
     val fixedPhase: Float? = null,
 )
@@ -67,27 +69,28 @@ private fun AlertContent(s: AlertState, a: AlertActions) {
             Chip("בדיקה בלבד", Pg.AmberDim, Pg.Amber, dot = false)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Pulse(s.fixedPhase)
-            Box(Modifier.size(124.dp).clip(CircleShape).background(Pg.Red), contentAlignment = Alignment.Center) {
+            Pulse(s.fixedPhase, if (s.scheduled) Pg.Amber else Pg.Red)
+            Box(Modifier.size(124.dp).clip(CircleShape).background(if (s.scheduled) Pg.Amber else Pg.Red), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = Pg.OnAccent, modifier = Modifier.size(64.dp))
             }
         }
         Text("יצאת מהחניה?", style = MaterialTheme.typography.headlineLarge.copy(fontSize = MaterialTheme.typography.headlineLarge.fontSize * 1.2f),
             color = Pg.Ink, textAlign = TextAlign.Center)
-        Text("החניה בפנגו עדיין פעילה", style = MaterialTheme.typography.titleMedium, color = Pg.Sub,
+        Text(if (s.scheduled) "אפשר לבטל בפנגו לפני שמתחילים לשלם" else "החניה בפנגו עדיין פעילה", style = MaterialTheme.typography.titleMedium, color = Pg.Sub,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         Text(
-            "מ-${s.since}" + (s.endTime?.let { " · פנגו תסיים לבד ב-$it" } ?: ""),
+            if (s.scheduled) "החניה מתוזמנת ל-${s.since}" + (s.endTime?.let { " עד $it" } ?: "")
+            else "מ-${s.since}" + (s.endTime?.let { " · פנגו תסיים לבד ב-$it" } ?: ""),
             style = MaterialTheme.typography.bodyLarge, color = Pg.Sub, textAlign = TextAlign.Center
         )
         if (s.reason.isNotEmpty()) {
             Text(s.reason, style = MaterialTheme.typography.bodyLarge, color = Pg.Sub, textAlign = TextAlign.Center)
         }
         Gap(36.dp)
-        PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, color = Pg.Red, height = 64.dp, onClick = a.openPango)
+        PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, color = if (s.scheduled) Pg.Amber else Pg.Red, height = 64.dp, onClick = a.openPango)
         Gap(12.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton("עצרתי", Modifier.weight(1f), filled = true, onClick = a.stopped)
+            SecondaryButton(if (s.scheduled) "ביטלתי" else "עצרתי", Modifier.weight(1f), filled = true, onClick = a.stopped)
             SecondaryButton("עדיין חונה", Modifier.weight(1f), filled = true, onClick = a.stillParked)
         }
         Footnote(if (s.test) "זו רק בדיקה. שום דבר לא משתנה בחניה." else "אם לא תבחר, אזכיר שוב בעוד ${s.repeatMinutes} דקות")
@@ -95,13 +98,12 @@ private fun AlertContent(s: AlertState, a: AlertActions) {
 }
 
 @Composable
-private fun Pulse(fixed: Float?) {
+private fun Pulse(fixed: Float?, red: Color) {
     val phase = if (fixed != null) fixed else {
         val t = rememberInfiniteTransition(label = "pulse")
         val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "p")
         p
     }
-    val red = Pg.Red
     Canvas(Modifier.size(300.dp)) {
         val maxR = size.minDimension / 2
         val minR = 62.dp.toPx()

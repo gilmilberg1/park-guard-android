@@ -56,7 +56,7 @@ class FloatingCardTest {
     private val leave = FloatModel(end = false, test = false, reason = "הטלפון התחבר עכשיו לרכב.", startTime = start, endTime = start + 94 * 60_000L)
     private val end = FloatModel(end = true, test = false, reason = "", startTime = now - 79 * 60_000L, endTime = now + 15 * 60_000L)
 
-    private fun phone(dark: Boolean, name: String, content: @Composable () -> Unit) {
+    private fun phone(dark: Boolean, name: String, time: String = "17:42", content: @Composable () -> Unit) {
         compose.setContent {
             ParkGuardTheme {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(
@@ -70,7 +70,7 @@ class FloatingCardTest {
                         }
                     }
                     Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
-                        Text("17:42", style = TextStyle(fontFamily = Heebo, fontSize = 13.sp, color = if (dark) Color.White else Color(0xFF111111)),
+                        Text(time, style = TextStyle(fontFamily = Heebo, fontSize = 13.sp, color = if (dark) Color.White else Color(0xFF111111)),
                             modifier = Modifier.padding(horizontal = 8.dp))
                         Spacer(Modifier.height(10.dp))
                         content()
@@ -86,6 +86,17 @@ class FloatingCardTest {
     @Test fun leaveDark() = phone(true, "leave") { FloatingCard(leave, true, FloatActions(), live = false, now = now) }
     @Test fun endLight() = phone(false, "end") { FloatingCard(end, false, FloatActions(), live = false, now = now) }
     @Test fun endDark() = phone(true, "end") { FloatingCard(end, true, FloatActions(), live = false, now = now) }
+
+    // Left at 22:10, before the parking that starts at 08:00 the next morning.
+    private val night = now + 268 * 60_000L
+    private val before = leave.copy(scheduled = true, startTime = night + 590 * 60_000L, endTime = night + 710 * 60_000L)
+    @Test fun scheduledLight() = phone(false, "scheduled", "22:10") { FloatingCard(before, false, FloatActions(), live = false, now = night) }
+    @Test fun scheduledDark() = phone(true, "scheduled", "22:10") { FloatingCard(before, true, FloatActions(), live = false, now = night) }
+    // The same parking at 08:00, begun without the car.
+    @Test fun beganWithoutYou() = phone(true, "began", "08:00") {
+        FloatingCard(before.copy(scheduled = false, reason = "החניה התחילה, ונראה שכבר נסעת."), true, FloatActions(), live = false, now = before.startTime + 5_000L)
+    }
+
     @Test fun reminderNoEnd() = phone(true, "reminder") {
         FloatingCard(leave.copy(endTime = 0L, reason = "התרחקת יותר מ-300 מטר מהחניה.", reminder = "תזכורת 2 מתוך 5"), true, FloatActions(), live = false, now = now)
     }
@@ -129,6 +140,7 @@ class FloatingCardTest {
 
     @Test fun timers() {
         assertEquals("0:16", floatTimer(leave, now))
+        assertEquals("08:00", floatTimer(before, night))
         assertEquals("15:00", floatTimer(end, now))
         assertEquals("1:05", floatTimer(end, end.endTime - 65 * 60_000L))
     }

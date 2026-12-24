@@ -14,10 +14,21 @@ object ParkingManager {
     /** A stop read from Pango and then contradicted within this time is undone. */
     private const val UNDO_MS = 180_000L
 
+    /** A parking read as running, and within this time read as one that starts later, never really ran. */
+    private const val MISREAD_MS = 10 * 60_000L
+
+    /** How long after the start Pango's screen may still say "תתחיל ב-". */
+    private const val STALE_MS = 2 * 3600_000L
+
     fun startParking(context: Context, source: String) {
         val c = context.applicationContext
         val p = Prefs(c)
         if (p.active) return
+        if (p.scheduled) {
+            // Running already, earlier than planned. Same spot, so the saved place and the signals stay.
+            if (source == "pango") { begin(c, System.currentTimeMillis()); return }
+            clearSchedule(c, "manual")
+        }
         if (source == "pango" && p.stopAt > 0 && System.currentTimeMillis() - p.stopAt < UNDO_MS) {
             // Pango showed parking as stopped a moment ago and now as running: that stop was a
             // false reading (e.g. the start screen flashing while Pango loads). Resume the same parking.
@@ -41,9 +52,144 @@ object ParkingManager {
             .putBoolean("hadAlert", false)
             .putInt("alertCount", 0)
             .putString("alertReason", "")
+            .putLong("since", System.currentTimeMillis())
+            .putBoolean("leftBefore", false)
+            .putLong("schedStopAt", 0L)
             .apply()
         Alerts.showOngoing(c)
         Signals.register(c)
+        ParkingTileService.refresh(c)
+    }
+
+    /**
+     * Pango will start a parking by itself at [start] and end it at [end] (0 = not shown).
+     * The car is parked already, so its place is saved and the leaving signals are on from now.
+     */
+    fun schedule(context: Context, start: Long, end: Long, now: Long = System.currentTimeMillis()) {
+        val c = context.applicationContext
+        val p = Prefs(c)
+        if (start <= 0L) return
+        if (p.active) {
+            // Pango's screen can lag a little after the start; the parking that already began is this one.
+            if (now >= p.startTime && sameHour(p.startTime, start) &&
+                (now - p.startTime < STALE_MS || p.endTime > now)) return
+            // Counted as running a moment ago, from a confirmation that only said "הופעלה": it is this one, not a real parking.
+            val misread = p.source == "pango" && now - p.since < MISREAD_MS
+            if (!misread) stopParking(c, if (!p.endManual && p.endTime in 1..now) "auto" else "pango")
+            else {
+                Reminder.cancel(c)
+                EndAlarm.cancel(c)
+                Alerts.cancelAll(c)
+                p.sp.edit().putBoolean("active", false).putBoolean("scheduled", true)
+                    .putBoolean("alerting", false).putBoolean("hadAlert", false).putInt("alertCount", 0)
+                    .putBoolean("endManual", false).putBoolean("leftBefore", false)
+                    .putLong("startTime", start).putLong("endTime", end).apply()
+                afterScheduled(c, now)
+                return
+            }
+        }
+        if (p.scheduled) {
+            val newEnd = if (end > 0L) end else if (start == p.startTime) p.endTime else 0L
+            if (start == p.startTime && newEnd == p.endTime) return
+            p.sp.edit().putLong("startTime", start).putLong("endTime", newEnd).apply()
+            afterScheduled(c, now)
+            return
+        }
+        if (p.startTime == start && now - p.sp.getLong("schedStopAt", 0L) < UNDO_MS) {
+            // It looked cancelled a moment ago and is there again: a false reading. Keep the saved place.
+            p.sp.edit().putBoolean("scheduled", true).putLong("schedStopAt", 0L).putLong("endTime", end).apply()
+            afterScheduled(c, now)
+            return
+        }
+        p.sp.edit()
+            .putBoolean("scheduled", true)
+            .putLong("since", now)
+            .putLong("startTime", start)
+            .putLong("endTime", end)
+            .putBoolean("endManual", false)
+            .putLong("stopAt", 0L)
+            .putLong("schedStopAt", 0L)
+            .putString("source", "pango")
+            .putBoolean("hasLoc", false)
+            .putBoolean("alerting", false)
+            .putBoolean("hadAlert", false)
+            .putBoolean("leftBefore", false)
+            .putInt("alertCount", 0)
+            .putString("alertReason", "")
+            .apply()
+        afterScheduled(c, now)
+    }
+
+    private fun afterScheduled(c: Context, now: Long) {
+        if (settle(c, now)) return
+        StartAlarm.schedule(c)
+        Alerts.showOngoing(c)
+        Signals.register(c)
+        ParkingTileService.refresh(c)
+    }
+
+    private fun sameHour(a: Long, b: Long) = Alerts.time(a) == Alerts.time(b)
+
+    /**
+     * If the scheduled start has come, the parking is running from that time. Called by the alarm, and
+     * again wherever the state is about to be used, in case the phone was off or held the alarm back.
+     */
+    fun settle(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+        val c = context.applicationContext
+        val p = Prefs(c)
+        if (!p.scheduled || now < p.startTime) return false
+        begin(c, p.startTime, now)
+        return true
+    }
+
+    /** The scheduled parking is running, from [start]. */
+    private fun begin(c: Context, start: Long, now: Long = System.currentTimeMillis()) {
+        val p = Prefs(c)
+        val over = p.endTime > 0 && now >= p.endTime
+        val left = p.leftBefore && !over
+        val reason = "החניה התחילה, ונראה שכבר נסעת."
+        p.sp.edit()
+            .putBoolean("scheduled", false)
+            .putBoolean("active", true)
+            .putLong("startTime", start)
+            .putLong("stopAt", 0L)
+            .putBoolean("alerting", left)
+            .putBoolean("hadAlert", left)
+            .putInt("alertCount", if (left) 1 else 0)
+            .putString("alertReason", if (left) reason else "")
+            .putBoolean("leftBefore", false)
+            .apply()
+        StartAlarm.cancel(c)
+        Reminder.cancel(c)
+        Alerts.cancelAlert(c)
+        if (over) {
+            // The phone was off the whole time: Pango started it and ended it.
+            stopParking(c, "auto")
+            return
+        }
+        Alerts.showOngoing(c)
+        EndAlarm.schedule(c)
+        ParkingTileService.refresh(c)
+        if (left) {
+            // The user drove away and the parking began without the car: now it costs money.
+            Alerts.showAlert(c, reason, 1, p.maxRepeats)
+            Reminder.schedule(c, p.repeatMinutes)
+        }
+    }
+
+    /** The scheduled parking was cancelled before it began. Nothing was paid, so it isn't in the history. */
+    private fun clearSchedule(c: Context, how: String) {
+        val p = Prefs(c)
+        p.sp.edit()
+            .putBoolean("scheduled", false)
+            .putBoolean("alerting", false)
+            .putInt("alertCount", 0)
+            .putLong("schedStopAt", if (how == "pango") System.currentTimeMillis() else 0L)
+            .apply()
+        StartAlarm.cancel(c)
+        Reminder.cancel(c)
+        Alerts.cancelAll(c)
+        Signals.unregister(c)
         ParkingTileService.refresh(c)
     }
 
@@ -64,6 +210,7 @@ object ParkingManager {
     fun stopParking(context: Context, how: String) {
         val c = context.applicationContext
         val p = Prefs(c)
+        if (p.scheduled) { clearSchedule(c, how); return }
         if (!p.active) return
         val label = when {
             how == "auto" -> "הסתיימה לבד בשעה שפנגו קבעה"
@@ -72,7 +219,8 @@ object ParkingManager {
             p.hadAlert -> "סימנת שעצרת, אחרי התראה"
             else -> "סימנת שעצרת"
         }
-        p.addHistory(p.startTime, System.currentTimeMillis(), label)
+        val now = System.currentTimeMillis()
+        p.addHistory(p.startTime, if (how == "auto" && p.endTime > p.startTime) minOf(now, p.endTime) else now, label)
         p.sp.edit()
             .putBoolean("active", false)
             .putBoolean("alerting", false)
@@ -90,13 +238,16 @@ object ParkingManager {
     fun onSignal(context: Context, reason: String) {
         val c = context.applicationContext
         val p = Prefs(c)
-        if (!p.active) return
-        if (p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+        // If the scheduled start just came and the user had left, that already alerted.
+        if (settle(c) && p.alerting) return
+        if (!p.tracking) return
+        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
             // Pango already ended it by itself; nothing to remind about.
             stopParking(c, "auto")
             return
         }
-        if (System.currentTimeMillis() - p.startTime < GRACE_MS) return
+        if (System.currentTimeMillis() - p.since < GRACE_MS) return
+        if (p.scheduled) p.sp.edit().putBoolean("leftBefore", true).apply()
         if (p.alerting) return
         p.sp.edit()
             .putBoolean("alerting", true)
@@ -111,8 +262,9 @@ object ParkingManager {
     fun onReminder(context: Context) {
         val c = context.applicationContext
         val p = Prefs(c)
-        if (!p.active || !p.alerting) return
-        if (p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
+        if (settle(c)) return
+        if (!p.tracking || !p.alerting) return
+        if (p.active && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
             stopParking(c, "auto")
             return
         }
@@ -133,6 +285,7 @@ object ParkingManager {
         val p = Prefs(c)
         p.alerting = false
         p.alertCount = 0
+        p.sp.edit().putBoolean("leftBefore", false).apply()
         Reminder.cancel(c)
         Alerts.cancelAlert(c)
     }
@@ -142,7 +295,7 @@ object ParkingManager {
         val c = context.applicationContext
         val p = Prefs(c)
         Alerts.cancelAlert(c)
-        if (p.active && p.alerting) Reminder.schedule(c, p.repeatMinutes)
+        if (p.tracking && p.alerting) Reminder.schedule(c, p.repeatMinutes)
     }
 
     fun launchPango(context: Context) {

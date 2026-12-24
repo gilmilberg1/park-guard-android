@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val ticker = object : Runnable {
         override fun run() {
+            ParkingManager.settle(this@MainActivity)
             tick.intValue++
             updateDistance()
             handler.postDelayed(this, 20_000)
@@ -104,7 +105,7 @@ class MainActivity : AppCompatActivity() {
             LocationServices.getFusedLocationProviderClient(this).lastLocation.addOnSuccessListener { loc ->
                 if (loc == null) return@addOnSuccessListener
                 here.value = GeoPoint(loc.latitude, loc.longitude)
-                if (!prefs.active || !prefs.hasLocation) { distanceText.value = null; return@addOnSuccessListener }
+                if (!prefs.tracking || !prefs.hasLocation) { distanceText.value = null; return@addOnSuccessListener }
                 val r = FloatArray(1)
                 Location.distanceBetween(prefs.lat, prefs.lng, loc.latitude, loc.longitude, r)
                 distanceText.value = "${r[0].toInt()} מ'"
@@ -175,9 +176,10 @@ class MainActivity : AppCompatActivity() {
                 here = here,
                 radiusM = p.distanceMeters,
             )
-            if (!p.active) return extra
+            if (!p.tracking) return extra
             val min = ((now - p.startTime) / 60_000).coerceAtLeast(0)
-            val frac = if (p.endTime > p.startTime) (now - p.startTime).toFloat() / (p.endTime - p.startTime) else 0f
+            val frac = if (p.scheduled) ((now - p.since).toFloat() / (p.startTime - p.since).coerceAtLeast(1L)).coerceIn(0f, 1f)
+            else if (p.endTime > p.startTime) (now - p.startTime).toFloat() / (p.endTime - p.startTime) else 0f
             val bt = when {
                 !p.sigBt -> "כבוי"
                 !Perms.bt(c) -> "אין הרשאה"
@@ -197,7 +199,11 @@ class MainActivity : AppCompatActivity() {
                 else -> distance ?: "פעיל"
             }
             return extra.copy(
-                active = true,
+                active = p.active,
+                scheduled = p.scheduled,
+                startDay = Alerts.dayWord(p.startTime, now),
+                sinceTime = Alerts.time(p.since),
+                waitText = if (p.scheduled) app.parkguard.ui.waitText(p.startTime - now) else "",
                 alerting = p.alerting,
                 alertReason = p.alertReason,
                 elapsed = "%d:%02d".format(min / 60, min % 60),

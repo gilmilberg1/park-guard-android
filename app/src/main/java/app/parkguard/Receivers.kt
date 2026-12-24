@@ -101,6 +101,14 @@ class EndReceiver : BroadcastReceiver() {
     }
 }
 
+/** The time a scheduled parking begins. */
+class StartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Too early (e.g. the clock was changed): wait again.
+        if (!ParkingManager.settle(context)) StartAlarm.schedule(context)
+    }
+}
+
 /** A few minutes before the parking ends: a nudge to extend it in Pango if needed. */
 class EndWarnReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -115,17 +123,19 @@ class TestEndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = Alerts.showEndSoon(context, test = true)
 }
 
-/** After a reboot or an update, put the signals back if parking is still active. */
+/** After a reboot or an update, put the signals and alarms back if there is a parking, running or scheduled. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Prefs(context)
         p.migrate()
+        ParkingManager.settle(context)
         if (p.active && !p.endManual && p.endTime > 0 && System.currentTimeMillis() >= p.endTime) {
             ParkingManager.stopParking(context, "auto")
             return
         }
-        if (p.active) {
+        if (p.tracking) {
             EndAlarm.schedule(context)
+            StartAlarm.schedule(context)
             Alerts.showOngoing(context)
             Signals.refresh(context)
             if (p.alerting) Reminder.schedule(context, 1)

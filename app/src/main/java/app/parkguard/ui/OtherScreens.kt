@@ -268,6 +268,8 @@ fun LearnScreen(learn: Boolean, a11yOn: Boolean, captures: List<Capture>, active
                     Text("מסך פנגו · ${c.time}", style = MaterialTheme.typography.titleSmall, color = Pg.Ink, modifier = Modifier.weight(1f))
                     when (c.result) {
                         "active" -> Chip("חניה פעילה")
+                        "scheduled" -> Chip("חניה מתוזמנת")
+                        "offer" -> Chip("הצעה לתזמון", Pg.AmberDim, Pg.Amber)
                         "stopped" -> Chip("אין חניה", Pg.AmberDim, Pg.Amber)
                         else -> Chip("לא זוהה", Pg.Surface2, Pg.Sub, dot = false)
                     }

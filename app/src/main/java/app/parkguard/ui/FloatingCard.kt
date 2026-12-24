@@ -81,6 +81,8 @@ data class FloatModel(
     val startTime: Long,
     val endTime: Long,
     val reminder: String? = null,
+    /** LEAVE, before a scheduled parking began: [startTime] is still ahead, and the thing to do is cancel it. */
+    val scheduled: Boolean = false,
 )
 
 class FloatActions(
@@ -99,8 +101,8 @@ private val FIce = Color(0xFF6EACC5)
 
 private fun hm(t: Long) = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(t))
 
-/** 0:16 for time parked; 14:59 for the countdown before the end. */
-fun floatTimer(m: FloatModel, now: Long): String = if (m.end) {
+/** The start hour of a scheduled parking; 0:16 for time parked; 14:59 for the countdown before the end. */
+fun floatTimer(m: FloatModel, now: Long): String = if (m.scheduled) hm(m.startTime) else if (m.end) {
     val s = ((m.endTime - now).coerceAtLeast(0) / 1000L)
     if (s >= 3600) "%d:%02d".format(s / 3600, (s % 3600) / 60) else "%d:%02d".format(s / 60, s % 60)
 } else {
@@ -125,14 +127,15 @@ fun FloatingCard(
     val bg = if (dark) Color(0xFF050608) else Color.White
     val ink = if (dark) Color.White else Color(0xFF14243B)
     val sub = if (dark) Color(0xFF8FA0AA) else Color(0xFF5E6B7A)
+    val amber = m.end || m.scheduled
     val timerColor = when {
-        m.end -> if (dark) FAmber else Color(0xFFB8640F)
+        amber -> if (dark) FAmber else Color(0xFFB8640F)
         dark -> FMint
         else -> FNavy
     }
     val track = if (dark) Color(0xFF16191D) else Color(0xFFEEF3F8)
-    val badge = if (m.end) FAmber else FRed
-    val glow = if (m.end) FAmber else FRed
+    val badge = if (amber) FAmber else FRed
+    val glow = if (amber) FAmber else FRed
 
     // Swipe the whole card up to put it away (the notification stays in the shade).
     val density = LocalDensity.current
@@ -177,7 +180,7 @@ fun FloatingCard(
             Badge(if (m.test) Icons.Rounded.Science else if (m.end) Icons.Rounded.HourglassBottom else Icons.Rounded.DirectionsCar, badge, live)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                val title = if (m.end) "החניה נגמרת" else "פנגו עדיין דולקת"
+                val title = if (m.end) "החניה נגמרת" else if (m.scheduled) "התזמון עדיין פעיל" else "פנגו עדיין דולקת"
                 Text(title, style = t(18, FontWeight.Bold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!m.end && !m.test) {
@@ -196,13 +199,13 @@ fun FloatingCard(
         Spacer(Modifier.height(8.dp))
         PaidLine(m, clock, sub, track)
         Spacer(Modifier.height(12.dp))
-        SlideToOpen(if (m.end) "החלק להארכה בפנגו" else "החלק לפתיחת פנגו", dark, track, a.openPango)
+        SlideToOpen(if (m.end) "החלק להארכה בפנגו" else if (m.scheduled) "החלק לביטול בפנגו" else "החלק לפתיחת פנגו", dark, track, a.openPango)
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             if (m.end) {
                 Link("בסדר, לא צריך", sub, a.ok)
             } else {
-                Link("כבר עצרתי", sub, a.stopped)
+                Link(if (m.scheduled) "כבר ביטלתי" else "כבר עצרתי", sub, a.stopped)
                 Text("·", style = t(14, c = sub))
                 Link("אני עדיין חונה", sub, a.stillParked)
             }
@@ -220,6 +223,14 @@ private fun subtitle(m: FloatModel): String {
 
 @Composable
 private fun PaidLine(m: FloatModel, now: Long, sub: Color, track: Color) {
+    if (m.scheduled) {
+        Row {
+            Text("עוד לא משלמים", style = t(12, FontWeight.Medium, sub), maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Text("החניה תתחיל ${waitText(m.startTime - now)}", style = t(12, FontWeight.Medium, sub), maxLines = 1)
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("משלם מ-${hm(m.startTime)}", style = t(12, FontWeight.Medium, sub), maxLines = 1)
         if (m.endTime > m.startTime) {

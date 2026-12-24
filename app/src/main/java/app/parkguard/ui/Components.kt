@@ -269,9 +269,8 @@ fun StatusRing(icon: ImageVector, label: String, value: String, on: Boolean, mod
 
 /** A thin bar from parking start to Pango's end time, filling from the right (start). */
 @Composable
-fun Timeline(fraction: Float) {
+fun Timeline(fraction: Float, fill: Color = Pg.Highlight) {
     val track = Pg.Surface2
-    val fill = Pg.Highlight
     Canvas(Modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(size.height / 2, size.height / 2)
         drawRoundRect(track, cornerRadius = r)

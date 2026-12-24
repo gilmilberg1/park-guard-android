@@ -179,7 +179,7 @@ private const val MAX_ZOOM = 18.8
 @Composable
 private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit, home: Int) {
     val p = Pg
-    val center = if (s.active) s.pin ?: s.here else s.here ?: s.pin
+    val center = if (s.parked) s.pin ?: s.here else s.here ?: s.pin
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -208,7 +208,7 @@ private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit
             val w = size.width.toDouble()
             val h = size.height.toDouble()
             val ax = w / 2
-            val ay = h * (if (s.active) 0.52 else 0.45)
+            val ay = h * (if (s.parked) 0.52 else 0.45)
             val ox = cam.nx * world - ax
             val oy = cam.ny * world - ay
             val x0 = floor(ox / tilePx).toInt()
@@ -282,7 +282,7 @@ private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit
             }
             // The app's own marks, over either map.
             Canvas(Modifier.fillMaxSize()) {
-                if (s.active && s.pin != null) {
+                if (s.parked && s.pin != null) {
                     val pin = screen(s.pin)
                     drawCircle(p.Highlight.copy(alpha = 0.10f), ringPx, pin)
                     drawCircle(
@@ -290,7 +290,7 @@ private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit
                         style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
                     )
                     s.here?.let { drawYou(screen(it), p.Highlight, p.Surface) }
-                    drawPin(pin, "חנית כאן · ${s.startTime}", measurer, p.Ink, p.Surface)
+                    drawPin(pin, "חנית כאן · ${s.sinceTime.ifEmpty { s.startTime }}", measurer, p.Ink, p.Surface)
                 } else {
                     drawRect(if (p.isDark) Color.Black.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.18f))
                     s.here?.let { drawYou(screen(it), p.Highlight, p.Surface) }
@@ -298,13 +298,13 @@ private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit
             }
         }
         val note = when {
-            center == null && s.active -> "אין מיקום לחניה הזאת"
+            center == null && s.parked -> "אין מיקום לחניה הזאת"
             center == null -> "המיקום שלך יופיע כאן"
             !useVector && still == null && tiles.isEmpty() && failed > 0 -> "המפה לא נטענה. אין חיבור לאינטרנט?"
             else -> null
         }
         if (note != null) {
-            FloatBox(Modifier.align(Alignment.Center).offset(y = if (s.active) (-20).dp else 8.dp), RoundedCornerShape(18.dp)) {
+            FloatBox(Modifier.align(Alignment.Center).offset(y = if (s.parked) (-20).dp else 8.dp), RoundedCornerShape(18.dp)) {
                 Text(note, style = MaterialTheme.typography.titleSmall, color = p.Sub,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             }
@@ -321,7 +321,7 @@ private fun AlertBanner(s: MainState) {
             Icon(Icons.Rounded.NotificationsActive, null, tint = Pg.Red, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("נראה שיצאת מהחניה", style = MaterialTheme.typography.titleMedium, color = Pg.Red)
+                Text(if (s.scheduled) "נסעת לפני שהחניה התחילה" else "נראה שיצאת מהחניה", style = MaterialTheme.typography.titleMedium, color = Pg.Red)
                 if (s.alertReason.isNotEmpty()) Text(s.alertReason, style = MaterialTheme.typography.bodyMedium, color = Pg.Ink)
             }
         }
@@ -352,7 +352,7 @@ private fun MapSignal(icon: ImageVector, text: String, on: Boolean) {
 fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
     val p = Pg
     val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val mapH = if (s.active) 420.dp else 300.dp
+    val mapH = if (s.parked) 420.dp else 300.dp
     var moved by remember { mutableStateOf(false) }
     var home by remember { mutableIntStateOf(0) }
     // The map stays put and takes the fingers; the sheet under it scrolls on its own.
@@ -375,14 +375,14 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
             if (moved) {
                 FloatBox(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 74.dp).clickable { home++ }) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (s.active && s.pin != null) Icons.Rounded.DirectionsCar else Icons.Rounded.MyLocation, null,
+                        Icon(if (s.parked && s.pin != null) Icons.Rounded.DirectionsCar else Icons.Rounded.MyLocation, null,
                             tint = p.Accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (s.active && s.pin != null) "חזרה לרכב" else "חזרה אליי", style = MaterialTheme.typography.titleSmall, color = p.Ink)
+                        Text(if (s.parked && s.pin != null) "חזרה לרכב" else "חזרה אליי", style = MaterialTheme.typography.titleSmall, color = p.Ink)
                     }
                 }
             }
-            if (s.active) {
+            if (s.parked) {
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -405,7 +405,7 @@ fun MapMain(s: MainState, a: MainActions, status: StatusStyle) {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(p.Line))
             }
-            if (s.active) MapActive(s, a) else MapIdle(s, a, status)
+            if (s.scheduled) MapScheduled(s, a) else if (s.active) MapActive(s, a) else MapIdle(s, a, status)
             CarSection(s, a)
             History(s)
             SetupBanner(s, a)
@@ -452,6 +452,43 @@ private fun ColumnScope.MapActive(s: MainState, a: MainActions) {
     PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, height = 58.dp, onClick = a.openPango)
     Gap(10.dp)
     SecondaryButton("עצרתי את החניה", onClick = a.stopped)
+}
+
+/** Pango will start the parking later. No running clock, because nothing is paid yet. */
+@Composable
+private fun ColumnScope.MapScheduled(s: MainState, a: MainActions) {
+    val p = Pg
+    AlertBanner(s)
+    Gap(14.dp)
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Chip("חניה מתוזמנת", p.AmberDim, p.Amber)
+            Gap(6.dp)
+            Text("תתחיל ${s.startDay} ב-", style = MaterialTheme.typography.titleMedium, color = p.Sub)
+            Text(s.startTime, fontFamily = Heebo, fontWeight = FontWeight.Light, fontSize = 72.sp, lineHeight = 74.sp, color = p.Ink)
+        }
+        if (s.endTime != null) Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 14.dp).padding(4.dp)) {
+            Text("עד ${s.endTime}", style = MaterialTheme.typography.titleLarge, color = p.Ink)
+            Text("פנגו תסיים לבד", style = MaterialTheme.typography.bodySmall, color = p.Sub)
+        }
+    }
+    Gap(6.dp)
+    // The wait until it starts, in amber; a running parking fills in the highlight color.
+    Timeline(s.fraction, p.Amber)
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text("עוד לא משלמים", style = MaterialTheme.typography.bodySmall, color = p.Sub, modifier = Modifier.weight(1f))
+        Text(s.waitText, style = MaterialTheme.typography.bodySmall, color = p.Sub)
+    }
+    Gap(12.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.NotificationsActive, null, tint = p.Amber, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("אם תיסע לפני ${s.startTime}, אזכיר לך לבטל", style = MaterialTheme.typography.bodyMedium, color = p.Ink)
+    }
+    Gap(16.dp)
+    PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, height = 58.dp, onClick = a.openPango)
+    Gap(10.dp)
+    SecondaryButton("ביטלתי את התזמון", onClick = a.stopped)
 }
 
 @Composable

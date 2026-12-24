@@ -230,6 +230,30 @@ class ScreenshotTest {
         compose.onAllNodesWithText("חזרה לרכב").assertCountEquals(0)
     }
 
+    // 2.0: a parking that Pango will start in the morning.
+    private val scheduled get() = mapActive.copy(
+        active = false, scheduled = true, startTime = "08:00", startDay = "מחר", endTime = "10:00", sinceTime = "20:38",
+        waitText = "בעוד 11:22 שעות", fraction = 0.08f, distValue = "40 מ'"
+    )
+    private fun brightShot(name: String, s: MainState) {
+        val f = java.io.File("build/mapshots/bright_active.png")
+        if (!f.exists()) return
+        val img = BitmapFactory.decodeFile(f.path).asImageBitmap()
+        compose.setContent {
+            ParkGuardTheme(MapPalette) { CompositionLocalProvider(LocalMapImage provides img) { MainScreen(s, MainActions()) } }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+    @Test fun scheduledDark() = mapShot("60_scheduled_dark", DarkPalette) { MainScreen(scheduled, MainActions()) }
+    @Test fun scheduledLight() = brightShot("60_scheduled_light", scheduled)
+    @Test fun scheduledAlertingDark() = mapShot("61_scheduled_alerting_dark", DarkPalette) {
+        MainScreen(scheduled.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())
+    }
+    @Test fun scheduledLock() = shot("62_scheduled_lock") {
+        AlertScreen(AlertState("22:10", "08:00", "10:00", "הטלפון התחבר עכשיו לרכב.", 2, scheduled = true, fixedPhase = 0.35f), AlertActions())
+    }
+
     @Test fun noLocation() = shot("89_no_location", palette = MapPalette) { MainScreen(active, MainActions()) }
     @Test fun mainAlerting() = mapShot("01c_main_alerting", DarkPalette) {
         MainScreen(mapActive.copy(alerting = true, alertReason = "הטלפון התחבר עכשיו לרכב."), MainActions())

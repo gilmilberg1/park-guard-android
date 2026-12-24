@@ -46,7 +46,7 @@ object Signals {
     @SuppressLint("MissingPermission")
     fun register(c: Context) {
         val p = Prefs(c)
-        if (!p.active) return
+        if (!p.tracking) return
         if (p.sigDrive && Perms.activity(c)) {
             val req = ActivityTransitionRequest(
                 listOf(
@@ -71,7 +71,7 @@ object Signals {
                 .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
                 .addOnSuccessListener { loc ->
                     val p = Prefs(c)
-                    if (loc != null && p.active) {
+                    if (loc != null && p.tracking) {
                         p.lat = loc.latitude
                         p.lng = loc.longitude
                         p.hasLocation = true
@@ -84,7 +84,7 @@ object Signals {
     @SuppressLint("MissingPermission")
     private fun addGeofence(c: Context) {
         val p = Prefs(c)
-        if (!p.active || !p.sigDistance || !p.hasLocation) return
+        if (!p.tracking || !p.sigDistance || !p.hasLocation) return
         if (!Perms.fineLocation(c) || !Perms.bgLocation(c)) return
         val fence = Geofence.Builder()
             .setRequestId("parking")

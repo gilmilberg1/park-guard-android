@@ -58,6 +58,14 @@ data class HistoryItem(val day: String, val range: String, val how: String)
 /** Everything the main screen shows, read from the app's state. */
 data class MainState(
     val active: Boolean,
+    /** Pango will start the parking by itself at [startTime]; nothing is paid yet. */
+    val scheduled: Boolean = false,
+    /** "מחר", "היום" or "ביום ראשון": the day a scheduled parking starts. */
+    val startDay: String = "",
+    /** When the car was left here. */
+    val sinceTime: String = "",
+    /** "בעוד 11:22 שעות", until a scheduled parking starts. */
+    val waitText: String = "",
     val alerting: Boolean = false,
     val alertReason: String = "",
     val elapsed: String = "0:00",
@@ -94,7 +102,20 @@ data class MainState(
     val here: GeoPoint? = null,
     /** The distance alert, in meters. */
     val radiusM: Int = 300,
-)
+) {
+    /** The car is parked and watched, whether or not Pango is charging yet. */
+    val parked get() = active || scheduled
+}
+
+/** "בעוד 11:22 שעות", "בעוד 35 דקות", "בעוד דקה". */
+fun waitText(ms: Long): String {
+    val min = ((ms + 59_999L) / 60_000L).coerceAtLeast(1L)
+    return when {
+        min == 1L -> "בעוד דקה"
+        min < 60L -> "בעוד $min דקות"
+        else -> "בעוד %d:%02d שעות".format(min / 60, min % 60)
+    }
+}
 
 class MainActions(
     val openPango: () -> Unit = {},

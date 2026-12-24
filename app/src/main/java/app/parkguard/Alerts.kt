@@ -105,6 +105,10 @@ object Alerts {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
+        if (p.scheduled) {
+            showScheduled(c, p)
+            return
+        }
         val text = if (p.endTime > 0 && p.endManual) "קבעת שהחניה מסתיימת ב-${time(p.endTime)}. אזכיר לך לפני הסוף וכשתצא."
         else if (p.endTime > 0) "פנגו תסיים לבד ב-${time(p.endTime)}. אזכיר לך לפני הסוף וכשתצא."
         else "אזכיר לך לעצור כשתצא מהחניה."
@@ -125,8 +129,46 @@ object Alerts {
         try { NotificationManagerCompat.from(c).notify(ID_ONGOING, n) } catch (e: SecurityException) { }
     }
 
-    private fun alertViews(c: Context, layout: Int, title: String, text: String, test: Boolean): RemoteViews =
+    /** The quiet notification while Pango waits to start the parking: no running clock, because nothing is paid yet. */
+    @Suppress("MissingPermission")
+    private fun showScheduled(c: Context, p: Prefs) {
+        val ends = if (p.endTime > 0) "פנגו תסיים לבד ב-${time(p.endTime)}. " else ""
+        val n = NotificationCompat.Builder(c, CH_ONGOING)
+            .setSmallIcon(R.drawable.ic_stat_shield)
+            .setColor(AMBER)
+            .setContentTitle("חניה מתוזמנת · תתחיל ${dayWord(p.startTime)} ב-${time(p.startTime)}")
+            .setContentText("${ends}אם תיסע לפני כן, אזכיר לך לבטל.")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setContentIntent(mainIntent(c))
+            .addAction(0, "פתח את פנגו", openPangoIntent(c))
+            .addAction(0, "ביטלתי", action(c, ActionReceiver.STOPPED, 21))
+            .build()
+        try { NotificationManagerCompat.from(c).notify(ID_ONGOING, n) } catch (e: SecurityException) { }
+    }
+
+    /** "היום", "מחר" or "ביום ראשון". */
+    fun dayWord(t: Long, now: Long = System.currentTimeMillis()): String {
+        fun day(x: Long) = java.util.Calendar.getInstance().apply {
+            timeInMillis = x
+            set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return when (Math.round((day(t).timeInMillis - day(now).timeInMillis) / 86_400_000.0)) {
+            0L -> "היום"
+            1L -> "מחר"
+            else -> listOf("ביום ראשון", "ביום שני", "ביום שלישי", "ביום רביעי", "ביום חמישי", "ביום שישי", "בשבת")[
+                day(t).get(java.util.Calendar.DAY_OF_WEEK) - 1]
+        }
+    }
+
+    private fun alertViews(c: Context, layout: Int, title: String, text: String, test: Boolean, scheduled: Boolean): RemoteViews =
         RemoteViews(c.packageName, layout).apply {
+            if (scheduled) {
+                setInt(R.id.btn_open, "setBackgroundResource", R.drawable.notif_btn_amber)
+                if (layout != R.layout.notif_alert_small) setTextViewText(R.id.btn_stopped, "ביטלתי")
+            }
             setTextViewText(R.id.title, title)
             setTextViewText(R.id.text, text)
             setOnClickPendingIntent(R.id.btn_open, openPangoIntent(c))
@@ -151,29 +193,33 @@ object Alerts {
         ensureChannels(c)
         if (!canNotify(c)) return
         val p = Prefs(c)
+        val scheduled = p.scheduled && !test
         val title = when {
+            scheduled -> "נסעת לפני שהחניה התחילה" + if (count > 1) " · תזכורת $count מתוך $max" else ""
             test -> "בדיקה: נראה שיצאת מהחניה"
             count > 1 -> "פנגו עדיין פעילה · תזכורת $count מתוך $max"
             else -> "נראה שיצאת מהחניה"
         }
         val text = if (test) "כך תיראה ההתראה כשתצא מהחניה. שום דבר לא משתנה בחניה."
+        else if (scheduled) "פנגו תתחיל לחייב ${dayWord(p.startTime)} ב-${time(p.startTime)}. כדאי לבטל את התזמון. $reason"
         else "פנגו פעילה מ-${time(p.startTime)}. $reason"
         val now = System.currentTimeMillis()
         val floating = FloatingAlert.show(c, app.parkguard.ui.FloatModel(
             end = false, test = test, reason = reason,
-            startTime = if (p.active) p.startTime else now - 16 * 60_000L,
-            endTime = if (p.active) p.endTime else 0L,
+            startTime = if (p.active || scheduled) p.startTime else now - 16 * 60_000L,
+            endTime = if (p.active || scheduled) p.endTime else 0L,
+            scheduled = scheduled,
             reminder = if (count > 1) "תזכורת $count מתוך $max" else null,
         ))
         val b = NotificationCompat.Builder(c, if (floating) CH_ALERT_FLOAT else CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat_shield)
-            .setColor(RED)
+            .setColor(if (scheduled) AMBER else RED)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(alertViews(c, R.layout.notif_alert_small, title, text, test))
-            .setCustomHeadsUpContentView(alertViews(c, R.layout.notif_alert_headsup, title, text, test))
-            .setCustomBigContentView(alertViews(c, R.layout.notif_alert_big, title, text, test))
+            .setCustomContentView(alertViews(c, R.layout.notif_alert_small, title, text, test, scheduled))
+            .setCustomHeadsUpContentView(alertViews(c, R.layout.notif_alert_headsup, title, text, test, scheduled))
+            .setCustomBigContentView(alertViews(c, R.layout.notif_alert_big, title, text, test, scheduled))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -276,6 +322,24 @@ object Reminder {
     }
 }
 
+/** Turns a scheduled parking into a running one at its start time, also when Pango is closed. */
+object StartAlarm {
+    private fun pi(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 33, Intent(c, StartReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    fun schedule(c: Context) {
+        val p = Prefs(c)
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        if (p.scheduled) EndAlarm.set(am, p.startTime, pi(c)) else am.cancel(pi(c))
+    }
+
+    fun cancel(c: Context) {
+        c.getSystemService(AlarmManager::class.java)?.cancel(pi(c))
+    }
+}
+
 /** Clears the parking at the time Pango said it would end it by itself. */
 object EndAlarm {
     private fun pi(c: Context): PendingIntent = PendingIntent.getBroadcast(
@@ -288,7 +352,7 @@ object EndAlarm {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    private fun set(am: AlarmManager, at: Long, pi: PendingIntent) {
+    internal fun set(am: AlarmManager, at: Long, pi: PendingIntent) {
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         try {
             if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
