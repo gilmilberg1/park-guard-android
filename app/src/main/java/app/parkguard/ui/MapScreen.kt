@@ -315,13 +315,15 @@ private fun MapView(modifier: Modifier, s: MainState, onMoved: (Boolean) -> Unit
 @Composable
 private fun AlertBanner(s: MainState) {
     if (!s.alerting) return
+    // Before a scheduled start nothing is paid yet, so amber; red is for money running.
+    val tone = if (s.scheduled) Pg.Amber else Pg.Red
     Gap(6.dp)
-    Panel(bg = Pg.RedDim, padding = 16.dp) {
+    Panel(bg = if (s.scheduled) Pg.AmberDim else Pg.RedDim, padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.NotificationsActive, null, tint = Pg.Red, modifier = Modifier.size(26.dp))
+            Icon(Icons.Rounded.NotificationsActive, null, tint = tone, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (s.scheduled) "נסעת לפני שהחניה התחילה" else "נראה שיצאת מהחניה", style = MaterialTheme.typography.titleMedium, color = Pg.Red)
+                Text(if (s.scheduled) "נסעת לפני שהחניה התחילה" else "נראה שיצאת מהחניה", style = MaterialTheme.typography.titleMedium, color = tone)
                 if (s.alertReason.isNotEmpty()) Text(s.alertReason, style = MaterialTheme.typography.bodyMedium, color = Pg.Ink)
             }
         }
@@ -479,11 +481,13 @@ private fun ColumnScope.MapScheduled(s: MainState, a: MainActions) {
         Text("עוד לא משלמים", style = MaterialTheme.typography.bodySmall, color = p.Sub, modifier = Modifier.weight(1f))
         Text(s.waitText, style = MaterialTheme.typography.bodySmall, color = p.Sub)
     }
-    Gap(12.dp)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.NotificationsActive, null, tint = p.Amber, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("אם תיסע לפני ${s.startTime}, אזכיר לך לבטל", style = MaterialTheme.typography.bodyMedium, color = p.Ink)
+    if (!s.alerting) {
+        Gap(12.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.NotificationsActive, null, tint = p.Amber, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("אם תיסע לפני ${s.startTime}, אזכיר לך לבטל", style = MaterialTheme.typography.bodyMedium, color = p.Ink)
+        }
     }
     Gap(16.dp)
     PrimaryButton("פתח את פנגו", Icons.AutoMirrored.Rounded.OpenInNew, height = 58.dp, onClick = a.openPango)

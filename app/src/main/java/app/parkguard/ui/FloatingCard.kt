@@ -180,7 +180,7 @@ fun FloatingCard(
             Badge(if (m.test) Icons.Rounded.Science else if (m.end) Icons.Rounded.HourglassBottom else Icons.Rounded.DirectionsCar, badge, live)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                val title = if (m.end) "החניה נגמרת" else if (m.scheduled) "התזמון עדיין פעיל" else "פנגו עדיין דולקת"
+                val title = if (m.end) "החניה נגמרת" else if (m.scheduled) "פנגו תתחיל ב-" else "פנגו עדיין דולקת"
                 Text(title, style = t(18, FontWeight.Bold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!m.end && !m.test) {
